@@ -1004,6 +1004,11 @@ class Settings {
     this.passwordSalt = '',
     this.mapTheme = 'dark',
     this.mapMarker = 'arrow',
+    this.glowColor = 'orange',
+    this.glowStrength = 0.5,
+    this.glassOpacity = 0.85,
+    this.reduceEffects = false,
+    this.backgroundTone = 'black',
   });
 
   bool onboarded;
@@ -1021,6 +1026,11 @@ class Settings {
   String passwordSalt;
   String mapTheme;
   String mapMarker;
+  String glowColor;
+  double glowStrength;
+  double glassOpacity;
+  bool reduceEffects;
+  String backgroundTone;
 
   bool get hasHome => home != null;
   bool get hasAccount => accountEmail.isNotEmpty && passwordHash.isNotEmpty;
@@ -1046,6 +1056,11 @@ class Settings {
             .contains(_s(j['mapMarker'], 'arrow'))
         ? _s(j['mapMarker'], 'arrow')
         : 'arrow',
+    glowColor: const {'orange', 'green', 'blue', 'purple'}.contains(_s(j['glowColor'])) ? _s(j['glowColor']) : 'orange',
+    glowStrength: _d(j['glowStrength'], 0.5).clamp(0, 1),
+    glassOpacity: _d(j['glassOpacity'], 0.85).clamp(0.65, 1),
+    reduceEffects: _b(j['reduceEffects']),
+    backgroundTone: _s(j['backgroundTone']) == 'graphite' ? 'graphite' : 'black',
   );
 
   Map<String, dynamic> toJson() => {
@@ -1064,6 +1079,11 @@ class Settings {
     'passwordSalt': passwordSalt,
     'mapTheme': mapTheme,
     'mapMarker': mapMarker,
+    'glowColor': glowColor,
+    'glowStrength': glowStrength,
+    'glassOpacity': glassOpacity,
+    'reduceEffects': reduceEffects,
+    'backgroundTone': backgroundTone,
   };
 }
 

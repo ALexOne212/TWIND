@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -119,20 +120,29 @@ class GlassPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final appearance = TwindAppearance.maybeOf(context);
+    final opacityValue = appearance?.glassOpacity ?? opacity;
+    final accent = appearanceAccent(appearance?.glowColor ?? 'orange');
+    final glow = appearance?.glowStrength ?? 0.5;
     final content = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: (color ?? AppColors.card).withValues(alpha: opacity),
+        color: (color ?? AppColors.card).withValues(alpha: opacityValue),
         borderRadius: BorderRadius.circular(radius),
-        border: border ?? Border.all(color: AppColors.stroke),
+        border: border ?? Border.all(color: accent.withValues(alpha: 0.12 + glow * 0.18)),
+        boxShadow: glow > 0 ? [BoxShadow(color: accent.withValues(alpha: glow * 0.08), blurRadius: 12)] : null,
       ),
       child: child,
     );
-    if (onTap == null) return content;
+    final glass = appearance?.reduceEffects == true ? content : ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8), child: content),
+    );
+    if (onTap == null) return glass;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: content,
+      child: glass,
     );
   }
 }

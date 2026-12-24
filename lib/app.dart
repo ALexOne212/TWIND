@@ -13,9 +13,8 @@ class RideOnApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final lang = ref.watch(
-      appControllerProvider.select((s) => s.settings.language),
-    );
+    final settings = ref.watch(appControllerProvider).settings;
+    final lang = settings.language;
     setL10nLanguage(lang);
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
@@ -27,10 +26,10 @@ class RideOnApp extends ConsumerWidget {
         l10n: L10n(lang),
         // Rebuilds the whole route subtree when the language changes so every
         // translated label is refreshed without restarting the app.
-        child: KeyedSubtree(
+        child: TwindAppearance(settings: settings, child: KeyedSubtree(
           key: ValueKey('l10n-$lang'),
           child: DarkStatusBar(child: child ?? const SizedBox.shrink()),
-        ),
+        )),
       ),
     );
   }

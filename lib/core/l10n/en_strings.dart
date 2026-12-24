@@ -1,6 +1,18 @@
 // English translations for TWIND. Keys are the Russian source strings
 // (with {0}, {1} placeholders for interpolated values).
 const Map<String, String> enStrings = {
+  'Оформление': 'Appearance',
+  'Цвет свечения': 'Glow color',
+  'Оранжевый': 'Orange',
+  'Зелёный': 'Green',
+  'Синий': 'Blue',
+  'Фиолетовый': 'Purple',
+  'Интенсивность свечения': 'Glow intensity',
+  'Непрозрачность панелей': 'Panel opacity',
+  'Чёрный': 'Black',
+  'Графит': 'Graphite',
+  'Уменьшить эффекты': 'Reduce effects',
+  'Отключить размытие для плавной работы': 'Disable blur for smoother performance',
   'Общение': 'Chat',
   'Поездок пока нет. Начните запись на карте.': 'No rides yet. Start recording on the map.',
   'Вы ещё ничего не публиковали.': 'You have not published anything yet.',

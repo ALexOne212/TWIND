@@ -8,6 +8,19 @@ import 'package:rideon/data/defaults.dart';
 import 'package:rideon/data/models.dart';
 
 void main() {
+  test('appearance settings round trip and clamp invalid values', () {
+    final settings = Settings(glowColor: 'blue', glowStrength: 0.8, glassOpacity: 0.7, reduceEffects: true, backgroundTone: 'graphite');
+    final restored = Settings.fromJson(settings.toJson());
+    expect(restored.glowColor, 'blue');
+    expect(restored.glowStrength, 0.8);
+    expect(restored.glassOpacity, 0.7);
+    expect(restored.reduceEffects, isTrue);
+    expect(restored.backgroundTone, 'graphite');
+    final invalid = Settings.fromJson({'glowColor': 'unknown', 'glowStrength': 8, 'glassOpacity': 0.1});
+    expect(invalid.glowColor, 'orange');
+    expect(invalid.glowStrength, 1);
+    expect(invalid.glassOpacity, 0.65);
+  });
   group('geo', () {
     test('haversine is zero for identical points', () {
       expect(haversineKm(kCityCenter, kCityCenter), 0);

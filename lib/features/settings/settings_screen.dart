@@ -167,6 +167,19 @@ class SettingsScreen extends ConsumerWidget {
             style: AppText.body(12, color: AppColors.textFaint, height: 1.4),
           ),
 
+          SectionHeader(title: tr('Оформление'), icon: Icons.palette_outlined, padding: const EdgeInsets.fromLTRB(4, 22, 4, 10)),
+          Text(tr('Цвет свечения'), style: AppText.body(13, weight: FontWeight.w700)),
+          Wrap(spacing: 8, children: [
+            for (final item in [('orange', 'Оранжевый'), ('green', 'Зелёный'), ('blue', 'Синий'), ('purple', 'Фиолетовый')])
+              ChoiceChip(label: Text(tr(item.$2)), selected: state.settings.glowColor == item.$1, onSelected: (_) => ctrl.setAppearance(color: item.$1)),
+          ]),
+          Text(tr('Интенсивность свечения'), style: AppText.body(13)),
+          Slider(value: state.settings.glowStrength, onChanged: (v) => ctrl.setAppearance(strength: v)),
+          Text(tr('Непрозрачность панелей'), style: AppText.body(13)),
+          Slider(value: state.settings.glassOpacity, min: 0.65, max: 1, onChanged: (v) => ctrl.setAppearance(opacity: v)),
+          SegmentedTabs(labels: [tr('Чёрный'), tr('Графит')], index: state.settings.backgroundTone == 'graphite' ? 1 : 0, onChanged: (i) => ctrl.setAppearance(background: i == 0 ? 'black' : 'graphite')),
+          SwitchTile(icon: Icons.blur_off_rounded, color: AppColors.info, title: tr('Уменьшить эффекты'), subtitle: tr('Отключить размытие для плавной работы'), value: state.settings.reduceEffects, onChanged: (v) => ctrl.setAppearance(reduceEffects: v)),
+
           // --------------------------------------------------------- about
            SectionHeader(
             title: tr('О приложении'),

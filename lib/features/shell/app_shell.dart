@@ -126,7 +126,7 @@ class _BottomDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    decoration: const BoxDecoration(color: AppColors.bgSoft, border: Border(top: BorderSide(color: AppColors.stroke))),
+    decoration: BoxDecoration(color: (TwindAppearance.maybeOf(context)?.backgroundTone == 'graphite' ? AppColors.cardHi : AppColors.bgSoft), border: const Border(top: BorderSide(color: AppColors.stroke))),
     child: SafeArea(top: false, child: Padding(
       padding: const EdgeInsets.all(4),
       child: Row(children: [for (final tab in _tabs) Expanded(child: _DockItem(tab: tab, active: _isActive(location, tab)))]),
@@ -142,7 +142,8 @@ class _DockItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isRide = tab.path == '/ride';
-    final tint = active || isRide ? AppColors.orange : AppColors.textDim;
+    final accent = appearanceAccent(TwindAppearance.maybeOf(context)?.glowColor ?? 'orange');
+    final tint = active || isRide ? accent : AppColors.textDim;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => context.go(tab.path),
@@ -153,7 +154,7 @@ class _DockItem extends StatelessWidget {
         margin: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
           color: active
-              ? AppColors.orange.withValues(alpha: 0.12)
+              ? accent.withValues(alpha: 0.12)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(8),
         ),
@@ -169,7 +170,7 @@ class _DockItem extends StatelessWidget {
               style: AppText.body(
                 9.5,
                 weight: active ? FontWeight.w800 : FontWeight.w600,
-                color: active ? AppColors.orange : AppColors.textDim,
+                color: active ? accent : AppColors.textDim,
                 letterSpacing: 0.5,
                 height: 1.1,
               ),

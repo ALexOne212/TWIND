@@ -1,6 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/models.dart';
+
+Color appearanceAccent(String name) => switch (name) {
+  'green' => AppColors.green,
+  'blue' => AppColors.info,
+  'purple' => AppColors.purple,
+  _ => AppColors.orange,
+};
+
+class TwindAppearance extends InheritedWidget {
+  const TwindAppearance({super.key, required this.settings, required super.child});
+  final Settings settings;
+  static Settings? maybeOf(BuildContext context) => context.dependOnInheritedWidgetOfExactType<TwindAppearance>()?.settings;
+  @override
+  bool updateShouldNotify(TwindAppearance oldWidget) => true;
+}
+
 /// TWIND design tokens.
 class AppColors {
   static const Color bg = Color(0xFF0B0C10);

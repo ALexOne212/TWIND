@@ -252,6 +252,17 @@ class AppController extends Notifier<AppState> {
     _bump();
   }
 
+  void setAppearance({String? color, double? strength, double? opacity, bool? reduceEffects, String? background}) {
+    final settings = state.settings;
+    if (color != null && const {'orange', 'green', 'blue', 'purple'}.contains(color)) settings.glowColor = color;
+    if (strength != null) settings.glowStrength = strength.clamp(0, 1);
+    if (opacity != null) settings.glassOpacity = opacity.clamp(0.65, 1);
+    if (reduceEffects != null) settings.reduceEffects = reduceEffects;
+    if (background != null && const {'black', 'graphite'}.contains(background)) settings.backgroundTone = background;
+    _saveSettings();
+    _bump();
+  }
+
   void setMapAppearance({String? theme, String? marker}) {
     if (theme != null) {
       state.settings.mapTheme = theme == 'light' ? 'light' : 'dark';
