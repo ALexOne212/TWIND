@@ -568,6 +568,26 @@ void main() {
       ),
       findsOneWidget,
     );
+    expect(
+      tester.widget<ColorFiltered>(
+        find.ancestor(
+          of: find.byType(TileLayer),
+          matching: find.byType(ColorFiltered),
+        ),
+      ).colorFilter,
+      kDarkMapFilter,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(FlutterMap),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is ColoredBox &&
+              widget.color == const Color(0x33101820),
+        ),
+      ),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 

@@ -18,24 +18,28 @@ const String kOsmTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const String kOsmFallbackTileUrl =
     'https://tile.openstreetmap.de/{z}/{x}/{y}.png';
 
-/// Inverts and hue-rotates the light OSM tiles into a dark basemap that
-/// matches the TWIND theme. Applied to the tile layer only, never to markers.
+/// Calm, schematic treatment for the OSM basemap.
+///
+/// OSM's standard tiles contain many small labels and building details. A
+/// desaturated, low-contrast layer makes the map read like a scheme while the
+/// vector overlays (route, pins and the rider) remain bright and actionable.
+/// This filter is applied to tiles only, never to markers or polylines.
 const ColorFilter kDarkMapFilter = ColorFilter.matrix(<double>[
-  0.574,
-  -1.43,
-  -0.144,
+  0.20,
+  0.56,
+  0.05,
   0,
-  255,
-  -0.426,
-  -0.43,
-  -0.144,
+  10,
+  0.20,
+  0.56,
+  0.05,
   0,
-  255,
-  -0.426,
-  -1.43,
-  0.856,
+  14,
+  0.24,
+  0.62,
+  0.06,
   0,
-  255,
+  22,
   0,
   0,
   0,
@@ -429,6 +433,11 @@ class _RideMapState extends State<RideMap> {
                     maxZoom: widget.maxZoom,
                   ),
                 ),
+                // A light graphite veil suppresses tiny OSM details and keeps
+                // the basemap quiet. It is deliberately before the vector
+                // layers, so the route and all controls stay vivid.
+                if (widget.darkTiles)
+                  const ColoredBox(color: Color(0x33101820)),
                 if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
                 if (markers.isNotEmpty) MarkerLayer(markers: markers),
               ],
