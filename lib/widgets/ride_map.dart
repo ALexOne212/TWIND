@@ -25,21 +25,21 @@ const String kOsmFallbackTileUrl =
 /// vector overlays (route, pins and the rider) remain bright and actionable.
 /// This filter is applied to tiles only, never to markers or polylines.
 const ColorFilter kDarkMapFilter = ColorFilter.matrix(<double>[
-  0.20,
-  0.56,
-  0.05,
+  -0.27,
+  -0.54,
+  -0.06,
   0,
-  10,
-  0.20,
-  0.56,
-  0.05,
+  230,
+  -0.27,
+  -0.54,
+  -0.06,
   0,
-  14,
-  0.24,
-  0.62,
-  0.06,
+  236,
+  -0.27,
+  -0.54,
+  -0.06,
   0,
-  22,
+  244,
   0,
   0,
   0,
@@ -390,7 +390,7 @@ class _RideMapState extends State<RideMap> {
           width: 64,
           height: 64,
           alignment: Alignment.center,
-            child: Align(
+          child: Align(
             alignment: Alignment.center,
             child: IgnorePointer(child: _UserDot(marker: widget.userMarker)),
           ),
@@ -590,7 +590,11 @@ class MapPin extends StatelessWidget {
 }
 
 class RiderMapMarker extends StatelessWidget {
-  const RiderMapMarker({super.key, this.kind = 'arrow', this.color = AppColors.orange});
+  const RiderMapMarker({
+    super.key,
+    this.kind = 'arrow',
+    this.color = AppColors.orange,
+  });
 
   final String kind;
   final Color color;
@@ -607,8 +611,12 @@ class RiderMapMarker extends StatelessWidget {
     };
     return Transform.rotate(
       angle: kind == 'arrow' ? 0 : 0,
-      child: Icon(icon, color: color, size: 42,
-          shadows: const [Shadow(color: Colors.black, blurRadius: 8)]),
+      child: Icon(
+        icon,
+        color: color,
+        size: 42,
+        shadows: const [Shadow(color: Colors.black, blurRadius: 8)],
+      ),
     );
   }
 }

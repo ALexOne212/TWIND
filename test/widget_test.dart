@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -150,6 +152,10 @@ class FakeLocationService extends LocationService {
   int locateCalls = 0;
   int locationSettingsOpened = 0;
   int appSettingsOpened = 0;
+  final fixes = StreamController<GpsFix>.broadcast();
+
+  @override
+  Stream<GpsFix> positionStream() => fixes.stream;
 
   @override
   Future<LocationResult> locate({
@@ -648,6 +654,25 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('map shows fresh GPS speed and expires it', (tester) async {
+    const pos = GeoPoint(55.75, 37.62);
+    final loc = FakeLocationService(const LocationResult.ok(pos));
+    addTearDown(loc.fixes.close);
+    final h = await pumpTwind(
+      tester,
+      initial: onboardedState(),
+      overrides: [locationServiceProvider.overrideWithValue(loc)],
+    );
+    h.router.go('/map');
+    await settle(tester);
+    expect(find.text('Скорость: нет данных GPS'), findsOneWidget);
+    loc.fixes.add(const GpsFix(pos: pos, speedKmh: 42));
+    await tester.pump();
+    expect(find.text('Скорость: 42 км/ч'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 16));
+    expect(find.text('Скорость: нет данных GPS'), findsOneWidget);
   });
 
   testWidgets('map: explains a blocked location and retries after settings', (

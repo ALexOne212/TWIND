@@ -6,9 +6,14 @@ import 'package:geolocator/geolocator.dart';
 import '../../data/models.dart';
 
 class GpsFix {
-  const GpsFix({required this.pos, this.speedKmh = 0});
+  const GpsFix({
+    required this.pos,
+    this.speedKmh = 0,
+    this.speedAvailable = true,
+  });
   final GeoPoint pos;
   final double speedKmh;
+  final bool speedAvailable;
 }
 
 /// Why a location request did not return coordinates.
@@ -155,6 +160,7 @@ class LocationService {
           (p) => GpsFix(
             pos: GeoPoint(p.latitude, p.longitude),
             speedKmh: p.speed.isFinite && p.speed > 0 ? p.speed * 3.6 : 0,
+            speedAvailable: p.speed.isFinite && p.speed >= 0,
           ),
         )
         .handleError((Object _) {});

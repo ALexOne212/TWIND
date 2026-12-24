@@ -1,6 +1,8 @@
 // English translations for TWIND. Keys are the Russian source strings
 // (with {0}, {1} placeholders for interpolated values).
 const Map<String, String> enStrings = {
+  'Скорость: нет данных GPS': 'Speed: GPS unavailable',
+  'Скорость: {0} км/ч': 'Speed: {0} km/h',
   'Supabase: ключи сборки заданы, клиент ещё не подключён': 'Supabase: build keys are set, client is not connected yet',
   'Supabase: не подключён': 'Supabase: not connected',
   'Серпантин': 'Serpentine',

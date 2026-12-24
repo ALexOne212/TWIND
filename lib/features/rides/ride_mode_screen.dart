@@ -13,10 +13,9 @@ import '../../core/utils/gamification.dart';
 import '../../data/models.dart';
 import '../../state/app_controller.dart';
 import '../../widgets/common.dart';
-import '../../widgets/kit.dart';
-import '../../widgets/ride_map.dart';
 
 import '../../core/l10n/l10n.dart';
+
 /// TWIND RIDE — trip computer that records real trips by GPS (geolocator)
 /// and awards +20 XP once a trip is saved. No rewards are ever given for
 /// speed: the gauge is informational only.
@@ -75,7 +74,9 @@ class _RideModeScreenState extends ConsumerState<RideModeScreen> {
       setState(() => _starting = false);
       showSnack(
         context,
-        tr('GPS недоступен: нет разрешения или сигнала. Разрешите доступ к геолокации и попробуйте снова.'),
+        tr(
+          'GPS недоступен: нет разрешения или сигнала. Разрешите доступ к геолокации и попробуйте снова.',
+        ),
       );
       return;
     }
@@ -190,105 +191,10 @@ class _RideModeScreenState extends ConsumerState<RideModeScreen> {
     context.push('/trip/${trip.id}');
   }
 
-  Future<void> _openRoutePicker() async {
-    final state = ref.read(appControllerProvider);
-    final ctrl = ref.read(appControllerProvider.notifier);
-    await showAppSheet<void>(
-      context,
-      title: tr('Маршрут для поездки'),
-      subtitle: tr('TWIND RIDE покажет его на карте'),
-      builder: (sheetCtx) => Column(
-        children: [
-          TileCard(
-            leading: const IconOrb(
-              icon: Icons.explore_rounded,
-              color: AppColors.textDim,
-            ),
-            title: tr('Свободная поездка'),
-            subtitle: tr('Без привязки к маршруту'),
-            trailing: state.activeRouteId == null
-                ? const Icon(
-                    Icons.check_circle_rounded,
-                    color: AppColors.orange,
-                  )
-                : null,
-            highlight: state.activeRouteId == null,
-            onTap: () {
-              ctrl.setActiveRoute(null);
-              Navigator.of(sheetCtx).pop();
-            },
-          ),
-          const SizedBox(height: 8),
-          for (final r in state.routes)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: TileCard(
-                leading: IconOrb(
-                  icon: Icons.route_rounded,
-                  color: r.isMine ? AppColors.green : AppColors.purple,
-                ),
-                title: r.title,
-                subtitle:
-                    '${formatKm(r.distanceKm)} · ${formatMinutes(r.durationMin)} · ${difficultyLabel(r.difficulty)}${r.isMine ? tr(' · мой маршрут') : ''}',
-                trailing: state.activeRouteId == r.id
-                    ? const Icon(
-                        Icons.check_circle_rounded,
-                        color: AppColors.orange,
-                      )
-                    : null,
-                highlight: state.activeRouteId == r.id,
-                onTap: () {
-                  ctrl.setActiveRoute(r.id);
-                  Navigator.of(sheetCtx).pop();
-                },
-              ),
-            ),
-          const SizedBox(height: 4),
-          Text(
-            tr('Выбранный маршрут используется только как подсказка на карте и не ограничивает запись поездки.'),
-            textAlign: TextAlign.center,
-            style: AppText.body(11.5, color: AppColors.textFaint, height: 1.4),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(appControllerProvider);
     final me = state.me;
-    final active = state.routeById(state.activeRouteId);
-    final currentPos = _track.isNotEmpty ? _track.last : me.pos;
-    final pointsForBounds = <GeoPoint>[
-      if (_running) ..._track,
-      if (active != null) ...active.points,
-    ];
-    final bounds = _running && _track.isNotEmpty
-        ? GeoBounds.fromPoints(
-            pointsForBounds.isEmpty ? [me.pos] : pointsForBounds,
-            pad: 0.12,
-          )
-        : (active != null && active.points.length >= 2
-              ? GeoBounds.fromPoints(active.points, pad: 0.12)
-              : GeoBounds.fromPoints([me.pos], pad: 2.2));
-
-    final polylines = <RidePolyline>[
-      if (active != null && active.points.length >= 2)
-        RidePolyline(
-          points: active.points,
-          color: AppColors.purple.withValues(alpha: 0.55),
-          width: 5,
-          glow: false,
-        ),
-      if (_track.length >= 2)
-        RidePolyline(
-          points: List<GeoPoint>.from(_track),
-          color: AppColors.orange,
-          width: 7,
-        ),
-    ];
-
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -310,7 +216,11 @@ class _RideModeScreenState extends ConsumerState<RideModeScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          tr('Поездка · {0}', [me.bike.isEmpty ? tr('мотоцикл не указан') : me.bike]),
+                          tr('Поездка · {0}', [
+                            me.bike.isEmpty
+                                ? tr('мотоцикл не указан')
+                                : me.bike,
+                          ]),
                           style: AppText.body(
                             12,
                             color: AppColors.textDim,
@@ -323,139 +233,11 @@ class _RideModeScreenState extends ConsumerState<RideModeScreen> {
                   RoundIconButton(
                     icon: Icons.route_rounded,
                     color: AppColors.orange,
-                    onTap: _running ? null : _openRoutePicker,
+                    onTap: () => context.go('/map'),
                   ),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: _running ? null : _openRoutePicker,
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: active != null
-                              ? AppColors.purple.withValues(alpha: 0.12)
-                              : AppColors.card,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: active != null
-                                ? AppColors.purple.withValues(alpha: 0.4)
-                                : AppColors.stroke,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.route_rounded,
-                              size: 16,
-                              color: active != null
-                                  ? AppColors.purple
-                                  : AppColors.textDim,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                active != null
-                                    ? '${active.title} · ${formatKm(active.distanceKm)}'
-                                    : tr('Маршрут не выбран — свободная поездка'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppText.body(
-                                  12.5,
-                                  weight: FontWeight.w700,
-                                  color: active != null
-                                      ? AppColors.text
-                                      : AppColors.textDim,
-                                ),
-                              ),
-                            ),
-                            if (!_running)
-                              const Icon(
-                                Icons.unfold_more_rounded,
-                                size: 16,
-                                color: AppColors.textFaint,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            // ------------------------------------------------------- map card
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(26),
-                child: Container(
-                  height: 218,
-                  decoration: BoxDecoration(
-                    color: AppColors.card,
-                    border: Border.all(color: AppColors.stroke),
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                  child: Stack(
-                    children: [
-                      Positioned.fill(
-                        child: RideMap(
-                          bounds: bounds,
-                          fitAll: true,
-                          polylines: polylines,
-                          userPos: currentPos,
-                          interactive: false,
-                          showLabels: true,
-                        ),
-                      ),
-                      Positioned(
-                        left: 12,
-                        top: 12,
-                        child: StatusPill(
-                          _running ? tr('Запись по GPS') : tr('Карта поездки'),
-                          color: _running ? AppColors.green : AppColors.textDim,
-                          icon: _running
-                              ? Icons.gps_fixed_rounded
-                              : Icons.map_outlined,
-                        ),
-                      ),
-                      Positioned(
-                        right: 12,
-                        bottom: 10,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.45),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child:  Text(
-                            tr('OpenStreetMap · онлайн'),
-                            style: TextStyle(
-                              fontFamily: 'Manrope',
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textDim,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
             // ---------------------------------------------------------- gauge
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -588,7 +370,9 @@ class _RideModeScreenState extends ConsumerState<RideModeScreen> {
                       ],
                     )
                   : PrimaryButton(
-                      label: _starting ? tr('Определяем позицию…') : tr('СТАРТ'),
+                      label: _starting
+                          ? tr('Определяем позицию…')
+                          : tr('СТАРТ'),
                       icon: _starting
                           ? Icons.my_location_rounded
                           : Icons.play_arrow_rounded,
@@ -601,16 +385,25 @@ class _RideModeScreenState extends ConsumerState<RideModeScreen> {
               child: InfoBanner(
                 icon: Icons.safety_check_rounded,
                 color: AppColors.green,
-                title: _running ? tr('Идёт запись по GPS') : tr('Безопасность превыше всего'),
+                title: _running
+                    ? tr('Идёт запись по GPS')
+                    : tr('Безопасность превыше всего'),
                 text: _running
-                    ? tr('Телефон можно убрать в карман: запись идёт, пока приложение открыто. Не взаимодействуйте с экраном в движении.')
-                    : tr('TWIND не награждает за скорость. +{0} XP начисляется за реальную поездку, записанную по GPS, и только после нажатия «СТОП».', [Xp.tripReal]),
+                    ? tr(
+                        'Телефон можно убрать в карман: запись идёт, пока приложение открыто. Не взаимодействуйте с экраном в движении.',
+                      )
+                    : tr(
+                        'TWIND не награждает за скорость. +{0} XP начисляется за реальную поездку, записанную по GPS, и только после нажатия «СТОП».',
+                        [Xp.tripReal],
+                      ),
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
               child: Text(
-                tr('Записано поездок: {0}. История — в разделе «Статистика».', [state.trips.length]),
+                tr('Записано поездок: {0}. История — в разделе «Статистика».', [
+                  state.trips.length,
+                ]),
                 textAlign: TextAlign.center,
                 style: AppText.body(
                   11.5,

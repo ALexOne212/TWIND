@@ -43,6 +43,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
   GeoPoint? _focusPos;
   int _focusNonce = 0;
   GeoSearchResult? _searchPin;
+  StreamSubscription<GpsFix>? _gpsSub;
+  Timer? _speedExpiry;
+  double? _speedKmh;
 
   // Route planner on the main map.
   bool _routeMode = false;
@@ -73,13 +76,26 @@ class _MapScreenState extends ConsumerState<MapScreen>
 
   @override
   void dispose() {
+    _gpsSub?.cancel();
+    _speedExpiry?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (!mounted) return;
+    if (state != AppLifecycleState.resumed) {
+      _gpsSub?.cancel();
+      _gpsSub = null;
+      _speedExpiry?.cancel();
+      setState(() => _speedKmh = null);
+      return;
+    }
+    if (_hasFix && !_locating) {
+      _locate(silent: true);
+      return;
+    }
     if (_hasFix || _locating) return;
     final failure = _locFailure;
     // Returning from the system settings (GPS / app permissions): retry.
@@ -128,9 +144,33 @@ class _MapScreenState extends ConsumerState<MapScreen>
       }
     });
     if (pos == null) {
+      await _gpsSub?.cancel();
+      _gpsSub = null;
+      _speedExpiry?.cancel();
+      if (!mounted) return;
+      setState(() => _speedKmh = null);
       if (!silent) showSnack(context, _locationFailureMessage(res.failure));
       return;
     }
+    _gpsSub ??= ref
+        .read(locationServiceProvider)
+        .positionStream()
+        .listen(
+          (fix) {
+            if (!mounted) return;
+            setState(() {
+              _speedKmh = fix.speedAvailable ? fix.speedKmh : null;
+            });
+            ref.read(appControllerProvider.notifier).setMyPosition(fix.pos);
+            _speedExpiry?.cancel();
+            _speedExpiry = Timer(const Duration(seconds: 15), () {
+              if (mounted) setState(() => _speedKmh = null);
+            });
+          },
+          onError: (Object _) {
+            if (mounted) setState(() => _speedKmh = null);
+          },
+        );
     // The position is stored locally only (never uploaded).
     ref.read(appControllerProvider.notifier).setMyPosition(pos);
     await ref.read(placesProvider.notifier).load(pos, force: true);
@@ -171,37 +211,63 @@ class _MapScreenState extends ConsumerState<MapScreen>
       subtitle: tr('Настройте карту под себя'),
       builder: (sheetContext) => Column(
         children: [
-          _LayerChip(label: tr('Тёмная'), icon: Icons.dark_mode_rounded,
-              color: AppColors.info, selected: !_lightMap, onTap: () {
-            ref.read(appControllerProvider.notifier).setMapAppearance(theme: 'dark');
-            setState(() => _lightMap = false);
-            Navigator.pop(sheetContext);
-          }),
-          _LayerChip(label: tr('Светлая'), icon: Icons.light_mode_rounded,
-              color: AppColors.orange, selected: _lightMap, onTap: () {
-            ref.read(appControllerProvider.notifier).setMapAppearance(theme: 'light');
-            setState(() => _lightMap = true);
-            Navigator.pop(sheetContext);
-          }),
+          _LayerChip(
+            label: tr('Тёмная'),
+            icon: Icons.dark_mode_rounded,
+            color: AppColors.info,
+            selected: !_lightMap,
+            onTap: () {
+              ref
+                  .read(appControllerProvider.notifier)
+                  .setMapAppearance(theme: 'dark');
+              setState(() => _lightMap = false);
+              Navigator.pop(sheetContext);
+            },
+          ),
+          _LayerChip(
+            label: tr('Светлая'),
+            icon: Icons.light_mode_rounded,
+            color: AppColors.orange,
+            selected: _lightMap,
+            onTap: () {
+              ref
+                  .read(appControllerProvider.notifier)
+                  .setMapAppearance(theme: 'light');
+              setState(() => _lightMap = true);
+              Navigator.pop(sheetContext);
+            },
+          ),
           const SizedBox(height: 12),
-          Text(tr('Маркер райдера'), style: AppText.body(13, weight: FontWeight.w800)),
+          Text(
+            tr('Маркер райдера'),
+            style: AppText.body(13, weight: FontWeight.w800),
+          ),
           const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final item in const [
-              ('arrow', 'Стрелка', Icons.navigation_rounded),
-              ('sport', 'Спорт', Icons.two_wheeler_rounded),
-              ('tour', 'Тур', Icons.motorcycle_rounded),
-              ('enduro', 'Эндуро', Icons.terrain_rounded),
-              ('cruiser', 'Круизёр', Icons.electric_moped_rounded),
-              ('naked', 'Нейкед', Icons.two_wheeler_outlined),
-            ])
-              ChoiceChip(label: Text(tr(item.$2)), avatar: Icon(item.$3, size: 17),
-                selected: settings.mapMarker == item.$1,
-                onSelected: (_) {
-                  ref.read(appControllerProvider.notifier).setMapAppearance(marker: item.$1);
-                  Navigator.pop(sheetContext);
-                }),
-          ]),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final item in const [
+                ('arrow', 'Стрелка', Icons.navigation_rounded),
+                ('sport', 'Спорт', Icons.two_wheeler_rounded),
+                ('tour', 'Тур', Icons.motorcycle_rounded),
+                ('enduro', 'Эндуро', Icons.terrain_rounded),
+                ('cruiser', 'Круизёр', Icons.electric_moped_rounded),
+                ('naked', 'Нейкед', Icons.two_wheeler_outlined),
+              ])
+                ChoiceChip(
+                  label: Text(tr(item.$2)),
+                  avatar: Icon(item.$3, size: 17),
+                  selected: settings.mapMarker == item.$1,
+                  onSelected: (_) {
+                    ref
+                        .read(appControllerProvider.notifier)
+                        .setMapAppearance(marker: item.$1);
+                    Navigator.pop(sheetContext);
+                  },
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -708,9 +774,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
               polylines: polylines,
               // Never draw the "you are here" dot on the default city centre:
               // it appears only after a real GPS fix was received.
-               userPos: _hasFix ? state.me.pos : null,
-               darkTiles: !_lightMap,
-               userMarker: settings.mapMarker,
+              userPos: _hasFix ? state.me.pos : null,
+              darkTiles: !_lightMap,
+              userMarker: settings.mapMarker,
               focus: _focusPos,
               focusNonce: _focusNonce,
               focusZoom: 15.5,
@@ -986,6 +1052,31 @@ class _MapScreenState extends ConsumerState<MapScreen>
                       ),
                     ),
                   ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: AppColors.card.withValues(alpha: 0.96),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: AppColors.stroke),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        child: Text(
+                          _speedKmh == null
+                              ? tr('Скорость: нет данных GPS')
+                              : tr('Скорость: {0} км/ч', [_speedKmh!.round()]),
+                          style: AppText.body(12, weight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 const Spacer(),
                 // ------------------------------------------- bottom overlay
                 if (_routeActive)
