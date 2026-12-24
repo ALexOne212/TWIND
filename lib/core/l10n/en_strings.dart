@@ -1,6 +1,11 @@
 // English translations for TWIND. Keys are the Russian source strings
 // (with {0}, {1} placeholders for interpolated values).
 const Map<String, String> enStrings = {
+  'Удалить чат с этого устройства': 'Delete chat from this device',
+  'Удалить чат?': 'Delete chat?',
+  'Чат и сообщения будут удалены только с этого устройства.': 'The chat and messages will only be deleted from this device.',
+  'Удалить сообщение?': 'Delete message?',
+  'Сообщение будет удалено только с этого устройства.': 'The message will only be deleted from this device.',
   'Пробки': 'Traffic',
   'Данные о пробках не подключены': 'Traffic data is not connected',
   'Без учёта пробок': 'Traffic not included',

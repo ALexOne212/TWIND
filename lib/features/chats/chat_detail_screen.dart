@@ -99,6 +99,26 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       title: chat.title,
       subtitle: subtitle,
       actions: [
+        IconButton(
+          tooltip: tr('Удалить чат с этого устройства'),
+          icon: const Icon(Icons.delete_outline_rounded),
+          onPressed: () async {
+            final confirm = await showDialog<bool>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: Text(tr('Удалить чат?')),
+                content: Text(tr('Чат и сообщения будут удалены только с этого устройства.')),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('Отмена'))),
+                  TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(tr('Удалить'))),
+                ],
+              ),
+            );
+            if (!context.mounted || confirm != true) return;
+            ctrl.deleteLocalChat(chat.id);
+            context.pop();
+          },
+        ),
         if (other != null)
           RoundIconButton(
             icon: Icons.person_outline_rounded,
@@ -225,12 +245,28 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                 final m = chat.messages[index - 1];
                 final mine = m.authorId == me.id;
                 final author = state.riderById(m.authorId);
-                return _MessageBubble(
-                  message: m,
-                  mine: mine,
-                  author: author,
-                  showAuthor: !mine,
-                  isGroup: chat.isGroup,
+                return GestureDetector(
+                  onLongPress: () async {
+                    final confirm = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: Text(tr('Удалить сообщение?')),
+                        content: Text(tr('Сообщение будет удалено только с этого устройства.')),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(tr('Отмена'))),
+                          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(tr('Удалить'))),
+                        ],
+                      ),
+                    );
+                    if (confirm == true) ctrl.deleteLocalMessage(chat.id, m.id);
+                  },
+                  child: _MessageBubble(
+                    message: m,
+                    mine: mine,
+                    author: author,
+                    showAuthor: !mine,
+                    isGroup: chat.isGroup,
+                  ),
                 );
               },
             ),

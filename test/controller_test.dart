@@ -560,6 +560,21 @@ void main() {
   });
 
   group('chats, clubs, help, voice', () {
+    test('local messages and chats can be deleted independently', () {
+      final h = makeHarness(initial: stateWithRiders());
+      signUp(h.ctrl);
+      final chat = h.ctrl.startDirectChat('r_near');
+      h.ctrl.sendMessage(chat.id, 'first');
+      h.ctrl.sendMessage(chat.id, 'second');
+      final first = chat.messages.first.id;
+      h.ctrl.deleteLocalMessage(chat.id, first);
+      expect(chat.messages.map((m) => m.text), ['second']);
+      h.ctrl.deleteLocalMessage(chat.id, 'missing');
+      expect(chat.messages.length, 1);
+      h.ctrl.deleteLocalChat(chat.id);
+      expect(h.ctrl.state.chats.where((c) => c.id == chat.id), isEmpty);
+    });
+
     test('direct chat is reused and messages award +1 XP', () {
       final h = makeHarness(initial: stateWithRiders());
       signUp(h.ctrl);

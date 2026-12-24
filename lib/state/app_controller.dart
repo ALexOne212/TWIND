@@ -770,6 +770,26 @@ class AppController extends Notifier<AppState> {
     _bump();
   }
 
+  /// Removes only the copy stored on this device. No server delivery exists yet.
+  void deleteLocalMessage(String chatId, String messageId) {
+    final chat = state.chats.where((c) => c.id == chatId).firstOrNull;
+    if (chat == null) return;
+    final before = chat.messages.length;
+    chat.messages.removeWhere((message) => message.id == messageId);
+    if (chat.messages.length == before) return;
+    _save('chats', chat.id, chat.toJson());
+    _bump();
+  }
+
+  /// Deletes a local chat without implying deletion for other people.
+  void deleteLocalChat(String chatId) {
+    final before = state.chats.length;
+    state.chats.removeWhere((chat) => chat.id == chatId);
+    if (state.chats.length == before) return;
+    repo.deleteDoc('chats', chatId);
+    _bump();
+  }
+
   // ------------------------------------------------------------- voice rooms
   VoiceRoom createVoiceRoom({
     required String title,
