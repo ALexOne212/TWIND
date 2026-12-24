@@ -127,10 +127,17 @@ class GlassPanel extends StatelessWidget {
     final content = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: (color ?? AppColors.card).withValues(alpha: opacityValue),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(color ?? AppColors.card, accent, 0.12 * glow)!
+                .withValues(alpha: opacityValue),
+            (color ?? AppColors.card).withValues(alpha: opacityValue),
+          ],
+        ),
         borderRadius: BorderRadius.circular(radius),
-        border: border ?? Border.all(color: accent.withValues(alpha: 0.12 + glow * 0.18)),
-        boxShadow: glow > 0 ? [BoxShadow(color: accent.withValues(alpha: glow * 0.08), blurRadius: 12)] : null,
+        border: border ?? Border.all(color: accent.withValues(alpha: 0.2 + glow * 0.35)),
       ),
       child: child,
     );
@@ -138,11 +145,20 @@ class GlassPanel extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8), child: content),
     );
-    if (onTap == null) return glass;
+    final surface = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: glow > 0 && appearance?.reduceEffects != true
+            ? [BoxShadow(color: accent.withValues(alpha: glow * 0.22), blurRadius: 18, spreadRadius: -3)]
+            : null,
+      ),
+      child: glass,
+    );
+    if (onTap == null) return surface;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: glass,
+      child: surface,
     );
   }
 }
@@ -770,7 +786,10 @@ class AppPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: backgroundColor ?? AppColors.bg,
+      backgroundColor: backgroundColor ??
+          (TwindAppearance.maybeOf(context)?.backgroundTone == 'graphite'
+              ? AppColors.cardHi
+              : AppColors.bg),
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
       body: SafeArea(
         bottom: false,

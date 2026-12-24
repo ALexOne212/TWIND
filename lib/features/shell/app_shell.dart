@@ -41,7 +41,7 @@ class AppShell extends StatelessWidget {
       builder: (context, constraints) {
         if (constraints.maxWidth >= 840) {
           return Scaffold(
-            backgroundColor: AppColors.bg,
+            backgroundColor: TwindAppearance.maybeOf(context)?.backgroundTone == 'graphite' ? AppColors.cardHi : AppColors.bg,
             body: Row(
               children: [
                 _SideRail(location: location),
@@ -51,7 +51,7 @@ class AppShell extends StatelessWidget {
           );
         }
         return Scaffold(
-          backgroundColor: AppColors.bg,
+          backgroundColor: TwindAppearance.maybeOf(context)?.backgroundTone == 'graphite' ? AppColors.cardHi : AppColors.bg,
           body: content,
           bottomNavigationBar: _BottomDock(location: location),
         );

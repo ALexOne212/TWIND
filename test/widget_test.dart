@@ -10,6 +10,7 @@ import 'package:rideon/core/l10n/l10n.dart';
 import 'package:rideon/core/router/app_router.dart';
 import 'package:rideon/core/services/location_service.dart';
 import 'package:rideon/core/services/routing_service.dart';
+import 'package:rideon/core/theme/app_theme.dart';
 import 'package:rideon/data/defaults.dart';
 import 'package:rideon/data/models.dart';
 import 'package:rideon/data/repository.dart';
@@ -52,6 +53,7 @@ import 'package:rideon/features/voice/voice_room_screen.dart';
 import 'package:rideon/features/voice/voice_rooms_screen.dart';
 import 'package:rideon/state/app_controller.dart';
 import 'package:rideon/widgets/ride_map.dart';
+import 'package:rideon/widgets/common.dart';
 
 /// A phone-sized viewport (430 x 932 logical pixels).
 void usePhoneViewport(WidgetTester tester) {
@@ -195,6 +197,27 @@ class FakeRoutingService extends RoutingService {
 }
 
 void main() {
+  testWidgets('glass appearance updates its color and effect setting', (tester) async {
+    final settings = Settings();
+    Future<void> render() => tester.pumpWidget(MaterialApp(
+      home: TwindAppearance(settings: settings, child: const Scaffold(
+        body: GlassPanel(child: Text('glass')),
+      )),
+    ));
+    await render();
+    Color borderColor() => tester.widgetList<Container>(find.descendant(
+      of: find.byType(GlassPanel), matching: find.byType(Container),
+    )).map((c) => c.decoration).whereType<BoxDecoration>()
+        .map((d) => (d.border as Border?)?.top.color).whereType<Color>().first;
+    final orange = borderColor();
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    settings.glowColor = 'blue';
+    await render();
+    expect(borderColor(), isNot(orange));
+    settings.reduceEffects = true;
+    await render();
+    expect(find.byType(BackdropFilter), findsNothing);
+  });
   testWidgets('map zoom controls invoke zoom in and zoom out', (tester) async {
     var zoomIn = 0;
     var zoomOut = 0;
