@@ -69,12 +69,6 @@ const _tabs = <_ShellTab>[
     activeIcon: Icons.groups_2_rounded,
   ),
   _ShellTab(
-    path: '/music',
-    label: 'WAVE',
-    icon: Icons.music_note_outlined,
-    activeIcon: Icons.music_note_rounded,
-  ),
-  _ShellTab(
     path: '/profile',
     label: 'PROFILE',
     icon: Icons.person_outline_rounded,

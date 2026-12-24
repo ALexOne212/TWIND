@@ -7,7 +7,7 @@
 - **Название:** TWIND
 - **Слоган:** Больше, чем дорога. / Дорога начинается здесь.
 - **Идентификатор приложения:** `app.rideon.mobile` (не менялся при переименовании в TWIND)
-- **Версия:** `0.1.0+8`
+- **Версия:** `0.1.0+9`
 - **Платформы:** Android (APK/AAB), iOS (IPA, требует macOS + Xcode для подписи)
 - **Стек:** Flutter/Dart, Riverpod, GoRouter, SQLite (sqflite), flutter_map (тайлы OpenStreetMap: `tile.openstreetmap.org` + резерв `tile.openstreetmap.de`; CARTO-заглушки не используются), Overpass/OSRM (`router.project-osrm.org` + резерв `routing.openstreetmap.de`)/Nominatim (запросы с устройства), Supabase (PostgreSQL + PostGIS, Auth, Storage, Realtime — черновик), LiveKit (подготовлено), GitHub Actions.
 

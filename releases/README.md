@@ -1,11 +1,10 @@
 # TWIND — релизы
 
-## 0.1.0+8 (Android) · TWIND
+## 0.1.0+9 (Android) · TWIND
 
-> **Что нового в `0.1.0+8` — лёгкое меню внизу экрана.** На нижней панели остались три
-> основные вкладки `HOME`, `MAPS` и `RIDE` плюс кнопка «Меню». Остальные разделы
-> (`QUEST`, `VOICE`, `GARAGE`, `CREW`, `CLUBS`, `WAVE`, `PROFILE`) открываются из
-> аккуратного списка в меню, поэтому панель больше не загромождена.
+> **Что нового в `0.1.0+9` — настройка карты и удаление музыки.** Добавлены светлая и
+> тёмная темы карты и выбор маркера райдера: оранжевая стрелка или значок типа мотоцикла.
+> Музыкальный экран, переходы и встроенные треки удалены из приложения.
 
 > **Что было в `0.1.0+7` — спокойная схематичная карта.** Подложка OpenStreetMap стала
 > монохромной и менее контрастной, маршрут, маркеры и синяя точка остаются яркими.
@@ -53,15 +52,15 @@
 >   расчётом по прямой.
 > - **Честные статусы:** Supabase, LiveKit, push и ИИ не подключены (нужны ключи/проект).
 > - `applicationId`/`namespace` не менялись: `app.rideon.mobile`, БД — `rideon.db`.
->   Устанавливайте только файлы `0.1.0+8`; файлы `+1`…`+7` удалены.
+>   Устанавливайте только файлы `0.1.0+9`; файлы `+1`…`+7` удалены.
 
 ### Установщик для Windows (рекомендуется)
 
 | Файл | Размер | SHA-256 |
 | --- | --- | --- |
-| `TWIND-Setup-0.1.0+8.exe` | около 28 МБ | в файле `TWIND-Setup-0.1.0+8.exe.sha256` |
+| `TWIND-Setup-0.1.0+9.exe` | около 28 МБ | в файле `TWIND-Setup-0.1.0+9.exe.sha256` |
 
-`TWIND-Setup-0.1.0+8.exe` — мастер установки для Windows 10/11 (64-бит):
+`TWIND-Setup-0.1.0+9.exe` — мастер установки для Windows 10/11 (64-бит):
 - ставит TWIND в `%LocalAppData%\Programs\TWIND` (без прав администратора);
 - создаёт ярлыки в «Пуск» и на рабочем столе;
 - запускает помощник «TWIND — установка на телефон»: он находит Android-телефон,
@@ -81,11 +80,11 @@
 
 | Файл | Размер | SHA-256 |
 | --- | --- | --- |
-| `twind-v0.1.0+8-release.apk` | 65 185 047 байт (62,2 МБ) | `f601232f3ff643cc60d905e9faac56f284807f474823b9cf841828e5065760b9` |
+| `twind-v0.1.0+9-release.apk` | 59 107 179 байт (56,4 МБ) | `b90914656e942bda5cdd5ebb5a253bbc9226c378b60896dcf64ec09e7d03cf9c` |
 
 Сборка: `flutter build apk --release` (Flutter 3.50.3, Dart 3.14.3, JDK 17,
 Android SDK 36, minSdk 24, targetSdk 36; ABI: arm64-v8a, armeabi-v7a, x86_64).
-Проверено по APK: `package name='app.rideon.mobile' versionCode='8' versionName='0.1.0'`,
+Проверено по APK: `package name='app.rideon.mobile' versionCode='9' versionName='0.1.0'`,
 `application-label:'TWIND'`, `launchable-activity: app.rideon.mobile.MainActivity`,
 класс `Lapp/rideon/mobile/MainActivity;` присутствует в `classes.dex`.
 
@@ -112,17 +111,17 @@ Android SDK 36, minSdk 24, targetSdk 36; ABI: arm64-v8a, armeabi-v7a, x86_64).
 Через ADB:
 
 ```powershell
-adb install -r releases/twind-v0.1.0+8-release.apk
+adb install -r releases/twind-v0.1.0+9-release.apk
 ```
 
 ## Проверка контрольной суммы (Windows)
 
 ```powershell
-Get-FileHash releases\twind-v0.1.0+8-release.apk -Algorithm SHA256
-Get-FileHash releases\TWIND-Setup-0.1.0+8.exe -Algorithm SHA256
+Get-FileHash releases\twind-v0.1.0+9-release.apk -Algorithm SHA256
+Get-FileHash releases\TWIND-Setup-0.1.0+9.exe -Algorithm SHA256
 ```
 
-Сравните с файлами `twind-v0.1.0+8-release.apk.sha256` и `TWIND-Setup-0.1.0+8.exe.sha256`.
+Сравните с файлами `twind-v0.1.0+9-release.apk.sha256` и `TWIND-Setup-0.1.0+9.exe.sha256`.
 
 ## iOS
 

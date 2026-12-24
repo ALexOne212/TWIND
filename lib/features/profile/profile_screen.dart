@@ -102,13 +102,6 @@ class ProfileScreen extends ConsumerWidget {
         '${state.rooms.length} ${plural(state.rooms.length, tr('комната'), tr('комнаты'), tr('комнат'))}',
         () => context.go('/voice'),
       ),
-      _HubItem(
-        Icons.music_note_rounded,
-        AppColors.info,
-        'TWIND WAVE',
-        tr('TWIND MUSIC · 3 трека для дороги'),
-        () => context.go('/music'),
-      ),
     ];
 
     return AppPage(

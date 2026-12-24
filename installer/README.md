@@ -1,12 +1,12 @@
 # TWIND — установщик для Windows
 
-`TWIND-Setup-0.1.0+8.exe` (в `releases/`) — установщик для Windows 10/11 (64-бит),
-который ставит мобильное приложение TWIND `0.1.0+8` на Android-телефон.
+`TWIND-Setup-0.1.0+9.exe` (в `releases/`) — установщик для Windows 10/11 (64-бит),
+который ставит мобильное приложение TWIND `0.1.0+9` на Android-телефон.
 
 ## Что делает установщик
 
 1. Ставит вспомогательные файлы в `%LocalAppData%\Programs\TWIND` (без прав
-    администратора): `twind.apk` (сборка `0.1.0+8`), `TwindPhoneInstall.exe`, `adb.exe`
+    администратора): `twind.apk` (сборка `0.1.0+9`), `TwindPhoneInstall.exe`, `adb.exe`
    и библиотеки Android Platform-Tools, `README.md`.
 2. Создаёт ярлык «TWIND — установить на телефон» в меню «Пуск» и (по желанию) на
    рабочем столе.
@@ -15,7 +15,7 @@
    - по кнопке **«Установить на телефон»** выполняет `adb install -r twind.apk`,
      затем пытается сразу открыть TWIND на телефоне;
    - кнопка **«Сохранить APK на рабочий стол»** кладёт `TWIND-0.1.0.apk` (внутри
-      сборка `0.1.0+8`) и памятку на рабочий стол — на случай, если USB-установка неудобна;
+      сборка `0.1.0+9`) и памятку на рабочий стол — на случай, если USB-установка неудобна;
    - кнопка **«Как включить отладку по USB?»** показывает пошаговую инструкцию.
 4. Удаляется штатно через «Параметры → Приложения» или ярлык «Удалить TWIND».
 
@@ -56,7 +56,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_installer.ps1
 Нужны: встроенный `csc.exe` (.NET Framework 4.x), Inno Setup 6 (`ISCC.exe`,
 по умолчанию `C:\dev\tools\innosetup\ISCC.exe`) и Android SDK Platform-Tools.
 Скрипт компилирует `installer\RideOnPhoneInstall.cs`, собирает payload и вызывает
-`ISCC.exe installer\rideon.iss`. Результат — `releases\TWIND-Setup-0.1.0+8.exe` и
+`ISCC.exe installer\rideon.iss`. Результат — `releases\TWIND-Setup-0.1.0+9.exe` и
 `.sha256`. Временный каталог сборки — `installer\build\` (в `.gitignore`).
 
 Файлы:

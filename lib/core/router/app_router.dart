@@ -18,7 +18,6 @@ import '../../features/help/help_new_screen.dart';
 import '../../features/help/help_screen.dart';
 import '../../features/map/map_screen.dart';
 import '../../features/meets/who_rides_screen.dart';
-import '../../features/music/music_screen.dart';
 import '../../features/notifications/notifications_screen.dart';
 import '../../features/onboarding/onboarding_screen.dart';
 import '../../features/places/place_detail_screen.dart';
@@ -77,8 +76,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const AuthScreen(register: true),
       ),
 
-      // Ten primary TWIND screens: HOME · MAPS · RIDE · QUEST · VOICE ·
-      // GARAGE · CREW · CLUBS · WAVE · PROFILE. The shell animates switches.
+      // Primary TWIND screens. The shell animates switches.
       ShellRoute(
         builder: (context, state, child) => AppShell(
           location: state.uri.path,
@@ -116,10 +114,6 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/clubs',
             builder: (context, state) => const ClubsScreen(),
-          ),
-          GoRoute(
-            path: '/music',
-            builder: (context, state) => const MusicScreen(),
           ),
           GoRoute(
             path: '/profile',

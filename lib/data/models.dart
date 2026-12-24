@@ -1002,6 +1002,8 @@ class Settings {
     this.accountEmail = '',
     this.passwordHash = '',
     this.passwordSalt = '',
+    this.mapTheme = 'dark',
+    this.mapMarker = 'arrow',
   });
 
   bool onboarded;
@@ -1017,6 +1019,8 @@ class Settings {
   String accountEmail;
   String passwordHash;
   String passwordSalt;
+  String mapTheme;
+  String mapMarker;
 
   bool get hasHome => home != null;
   bool get hasAccount => accountEmail.isNotEmpty && passwordHash.isNotEmpty;
@@ -1037,6 +1041,11 @@ class Settings {
     accountEmail: _s(j['accountEmail']),
     passwordHash: _s(j['passwordHash']),
     passwordSalt: _s(j['passwordSalt']),
+    mapTheme: _s(j['mapTheme'], 'dark') == 'light' ? 'light' : 'dark',
+    mapMarker: const {'arrow', 'sport', 'tour', 'enduro', 'cruiser', 'naked'}
+            .contains(_s(j['mapMarker'], 'arrow'))
+        ? _s(j['mapMarker'], 'arrow')
+        : 'arrow',
   );
 
   Map<String, dynamic> toJson() => {
@@ -1053,6 +1062,8 @@ class Settings {
     'accountEmail': accountEmail,
     'passwordHash': passwordHash,
     'passwordSalt': passwordSalt,
+    'mapTheme': mapTheme,
+    'mapMarker': mapMarker,
   };
 }
 

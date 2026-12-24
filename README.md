@@ -6,7 +6,7 @@
 русский язык по умолчанию, полный английский перевод.
 
 - **Идентификатор приложения:** `app.rideon.mobile` (не менялся)
-- **Версия:** `0.1.0+8`
+- **Версия:** `0.1.0+9`
 - **Стек:** Flutter 3.50.3 / Dart 3.14, Riverpod 3, GoRouter 18, SQLite (sqflite),
   `flutter_map` 8.4 + `latlong2` + `http` + `crypto`, geolocator, audioplayers.
   Карта — тайлы OpenStreetMap (без API-ключей, тёмный стиль); места — Overpass API;
@@ -44,7 +44,7 @@ flutter build apk --release
 
 ### Установщик для Windows
 
-`releases\TWIND-Setup-0.1.0+8.exe` — мастер установки для Windows 10/11 (без прав
+`releases\TWIND-Setup-0.1.0+9.exe` — мастер установки для Windows 10/11 (без прав
 администратора): ставит помощника «TWIND — установка на телефон» со встроенным `adb`,
 ищет Android-телефон, подключённый по USB с включённой «Отладкой по USB», и устанавливает
 APK одной кнопкой. Запасной вариант — кнопка «Сохранить APK на рабочий стол». Подробности:
@@ -185,7 +185,7 @@ lib/
   core/
     config/app_config.dart  — ключи сборки через --dart-define
     l10n/l10n.dart          — tr('...'), переключение ru/en
-    l10n/en_strings.dart    — английский словарь (1175 записей)
+    l10n/en_strings.dart    — английский словарь (1180 записей)
     router/app_router.dart  — GoRouter: онбординг, auth, 10 вкладок ShellRoute, 38 маршрутов
     services/               — геолокация, приватность, Places (Overpass), Routing (OSRM),
                               Geocoding (Nominatim), генератор маршрутов, планировщик, музыка

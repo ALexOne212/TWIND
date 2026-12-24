@@ -34,6 +34,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
   bool _showRiders = true;
   bool _showPlaces = true;
   bool _showRoutes = false;
+  bool _lightMap = false;
 
   // Location state.
   bool _locating = false;
@@ -59,6 +60,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _lightMap = ref.read(appControllerProvider).settings.mapTheme == 'light';
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final pos = ref.read(appControllerProvider).me.pos;
@@ -159,6 +161,50 @@ class _MapScreenState extends ConsumerState<MapScreen>
     } catch (_) {
       // Settings cannot be opened on this device; nothing else to do.
     }
+  }
+
+  void _openMapAppearance() {
+    final settings = ref.read(appControllerProvider).settings;
+    showAppSheet<void>(
+      context,
+      title: tr('Вид карты'),
+      subtitle: tr('Настройте карту под себя'),
+      builder: (sheetContext) => Column(
+        children: [
+          _LayerChip(label: tr('Тёмная'), icon: Icons.dark_mode_rounded,
+              color: AppColors.info, selected: !_lightMap, onTap: () {
+            ref.read(appControllerProvider.notifier).setMapAppearance(theme: 'dark');
+            setState(() => _lightMap = false);
+            Navigator.pop(sheetContext);
+          }),
+          _LayerChip(label: tr('Светлая'), icon: Icons.light_mode_rounded,
+              color: AppColors.orange, selected: _lightMap, onTap: () {
+            ref.read(appControllerProvider.notifier).setMapAppearance(theme: 'light');
+            setState(() => _lightMap = true);
+            Navigator.pop(sheetContext);
+          }),
+          const SizedBox(height: 12),
+          Text(tr('Маркер райдера'), style: AppText.body(13, weight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final item in const [
+              ('arrow', 'Стрелка', Icons.navigation_rounded),
+              ('sport', 'Спорт', Icons.two_wheeler_rounded),
+              ('tour', 'Тур', Icons.motorcycle_rounded),
+              ('enduro', 'Эндуро', Icons.terrain_rounded),
+              ('cruiser', 'Круизёр', Icons.electric_moped_rounded),
+              ('naked', 'Нейкед', Icons.two_wheeler_outlined),
+            ])
+              ChoiceChip(label: Text(tr(item.$2)), avatar: Icon(item.$3, size: 17),
+                selected: settings.mapMarker == item.$1,
+                onSelected: (_) {
+                  ref.read(appControllerProvider.notifier).setMapAppearance(marker: item.$1);
+                  Navigator.pop(sheetContext);
+                }),
+          ]),
+        ],
+      ),
+    );
   }
 
   // ------------------------------------------------------------- route planner
@@ -662,7 +708,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
               polylines: polylines,
               // Never draw the "you are here" dot on the default city centre:
               // it appears only after a real GPS fix was received.
-              userPos: _hasFix ? state.me.pos : null,
+               userPos: _hasFix ? state.me.pos : null,
+               darkTiles: !_lightMap,
+               userMarker: settings.mapMarker,
               focus: _focusPos,
               focusNonce: _focusNonce,
               focusZoom: 15.5,
@@ -747,6 +795,12 @@ class _MapScreenState extends ConsumerState<MapScreen>
                                     : AppColors.text),
                           onTap: _locating ? null : () => _locate(),
                         ),
+                      ),
+                      const SizedBox(width: 8),
+                      RoundIconButton(
+                        icon: Icons.tune_rounded,
+                        color: AppColors.info,
+                        onTap: _openMapAppearance,
                       ),
                       const SizedBox(width: 8),
                       RoundIconButton(

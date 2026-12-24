@@ -78,16 +78,6 @@ class _ClubsScreenState extends ConsumerState<ClubsScreen> {
                     onTap: () => context.go('/voice'),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _Shortcut(
-                    icon: Icons.music_note_rounded,
-                    color: AppColors.green,
-                    title: 'TWIND MUSIC',
-                    subtitle: tr('WAVE · для дороги'),
-                    onTap: () => context.go('/music'),
-                  ),
-                ),
               ],
             ),
           ),

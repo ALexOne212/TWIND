@@ -1,7 +1,7 @@
 name: rideon
 description: "TWIND — social network for motorcyclists. More than the road."
 publish_to: 'none'
-version: 0.1.0+8
+version: 0.1.0+9
 
 environment:
   sdk: ^3.14.3
@@ -29,9 +29,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
-
-  assets:
-    - assets/audio/
 
   fonts:
     - family: Manrope

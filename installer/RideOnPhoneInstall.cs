@@ -57,7 +57,7 @@ namespace RideOn.Installer
             {
                 string direct = Path.Combine(BaseDir, "twind.apk");
                 if (File.Exists(direct)) return direct;
-                string alt = Path.Combine(BaseDir, "twind-v0.1.0+8-release.apk");
+                string alt = Path.Combine(BaseDir, "twind-v0.1.0+9-release.apk");
                 if (File.Exists(alt)) return alt;
                 return direct;
             }

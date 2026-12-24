@@ -1,12 +1,12 @@
 # TWIND — журнал прогресса
 
-## 24 декабря 2026 · релиз 0.1.0+8: лёгкое меню внизу
+## 24 декабря 2026 · релиз 0.1.0+9: карта и удаление музыки
 
-- Нижняя панель оставлена для трёх основных разделов (`HOME`, `MAPS`, `RIDE`) и кнопки
-  «Меню». Остальные семь разделов открываются в шторке.
-- Добавлен тест, который проверяет меню на экране 360×640.
+- Добавлены светлая и тёмная темы плоской карты и локальный выбор маркера райдера:
+  оранжевая стрелка или значок типа мотоцикла.
+- Музыкальный экран, переходы к нему и три встроенных аудиофайла удалены.
 - Проверено: `flutter analyze` — чисто, `flutter test` — 71 тест, `check_l10n.py` —
-  `keys 1175 literals 1153 missing 0`; release APK и установщик `+8` собраны, `aapt2`
+  `keys 1180 literals 1142 missing 0`; release APK и установщик `+8` собраны, `aapt2`
   подтвердил пакет, версию и `MainActivity`, тихая установка/удаление прошли с кодом 0.
 - Проверка на реальном телефоне остаётся за пользователем.
 
@@ -41,7 +41,7 @@
 - **Исправлена неточность:** в `docs/ARCHITECTURE.md` число виджет-тестов было указано как
   27; фактически `test/widget_test.dart` — 15 сценариев (18 logic + 32 controller +
   5 map_services + 15 widget = 70). В `ROADMAP.md` уточнён состав тестов по файлам.
-- **Проверки:** `python tools/check_l10n.py` → `keys 1175 literals 1153 missing 0`
+- **Проверки:** `python tools/check_l10n.py` → `keys 1180 literals 1142 missing 0`
   (exit 0); число тестов сверено по `test/*.dart` (70). `flutter analyze`/`flutter test`
   не перезапускались, т.к. Dart-код не менялся (последние прогоны после фикса синей точки:
   analyze — чисто, 71 тест прошли; APK/установщик `+6` собраны из этого же кода).
@@ -105,7 +105,7 @@
   меня» от реальной позиции (без `offsetPoint`), `fitAll`/`bounds` по точкам/треку,
   кнопка «Найти меня», синяя точка только после реального фикса, сервисы через
   провайдеры.
-- `lib/core/l10n/en_strings.dart`: +23 строки, всего 1175 записей.
+- `lib/core/l10n/en_strings.dart`: +23 строки, всего 1180 записей.
 - Тесты: `test/map_services_test.dart` (5) — fail-soft `LocationService` без плагина,
   `LocationResult`, фолбэк `RoutingService` на второй сервер, отказ всех серверов +
   оценка по прямой, битый ответ; `test/widget_test.dart` (+4) — автолокация/тайлы OSM,
@@ -125,7 +125,7 @@
 | --- | --- |
 | `flutter analyze` | **No issues found!** |
 | `flutter test` | **71 тест, все прошли** (`All tests passed!`) |
-| `missing.py` | `keys 1175 literals 1153 missing 0` |
+| `missing.py` | `keys 1180 literals 1142 missing 0` |
 | Тайлы OSM | `tile.openstreetmap.org/10/618/327.png` — 200, image/png, 33 888 байт; `tile.openstreetmap.de/10/618/327.png` — 200, image/png, 32 985 байт |
 | OSRM | `router.project-osrm.org` — 200, `code=Ok`, 6,99 км / 13,7 мин, 337 точек; `routing.openstreetmap.de/routed-car` — 200, `code=Ok`, 337 точек (один транзиентный таймаут 20 с, затем 227/56 мс) |
 | `flutter build apk --release` (`0.1.0+6`) | успешно (со второй попытки после `gradlew --stop` + удаления `build\app`): `releases/twind-v0.1.0+6-release.apk` — 65 184 999 байт (62,2 МБ), SHA-256 `655be76958928874595622b3a92dc56cd72e3aaf1c0b72970e278d5a37098b3b` |

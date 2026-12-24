@@ -252,6 +252,19 @@ class AppController extends Notifier<AppState> {
     _bump();
   }
 
+  void setMapAppearance({String? theme, String? marker}) {
+    if (theme != null) {
+      state.settings.mapTheme = theme == 'light' ? 'light' : 'dark';
+    }
+    if (marker != null &&
+        const {'arrow', 'sport', 'tour', 'enduro', 'cruiser', 'naked'}
+            .contains(marker)) {
+      state.settings.mapMarker = marker;
+    }
+    _saveSettings();
+    _bump();
+  }
+
   // ------------------------------------------------------------------- feed
   void toggleLike(String postId) {
     final p = state.postById(postId);

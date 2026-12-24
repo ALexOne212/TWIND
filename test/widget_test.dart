@@ -28,7 +28,6 @@ import 'package:rideon/features/help/help_new_screen.dart';
 import 'package:rideon/features/help/help_screen.dart';
 import 'package:rideon/features/map/map_screen.dart';
 import 'package:rideon/features/meets/who_rides_screen.dart';
-import 'package:rideon/features/music/music_screen.dart';
 import 'package:rideon/features/notifications/notifications_screen.dart';
 import 'package:rideon/features/onboarding/onboarding_screen.dart';
 import 'package:rideon/features/places/place_detail_screen.dart';
@@ -355,7 +354,6 @@ void main() {
       'GARAGE',
       'CREW',
       'CLUBS',
-      'WAVE',
       'PROFILE',
     ]) {
       expect(
@@ -375,7 +373,6 @@ void main() {
       'GARAGE': GarageScreen,
       'CREW': WhoRidesScreen,
       'CLUBS': ClubsScreen,
-      'WAVE': MusicScreen,
       'PROFILE': ProfileScreen,
       'HOME': FeedScreen,
     };
@@ -419,7 +416,6 @@ void main() {
       'GARAGE',
       'CREW',
       'CLUBS',
-      'WAVE',
       'PROFILE',
     ]) {
       expect(find.text(label), findsOneWidget);
@@ -461,7 +457,6 @@ void main() {
       '/chat/nope': ChatDetailScreen,
       '/voice': VoiceRoomsScreen,
       '/voice/nope': VoiceRoomScreen,
-      '/music': MusicScreen,
       '/help': HelpScreen,
       '/help/new': HelpNewScreen,
       '/help/nope': HelpDetailScreen,

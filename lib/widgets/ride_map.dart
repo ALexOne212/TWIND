@@ -203,6 +203,7 @@ class RideMap extends StatefulWidget {
     this.borderRadius = 0,
     this.interactive = true,
     this.darkTiles = true,
+    this.userMarker = 'arrow',
     this.attributionInsets = const EdgeInsets.only(right: 6, bottom: 4),
   });
 
@@ -232,6 +233,7 @@ class RideMap extends StatefulWidget {
   final double borderRadius;
   final bool interactive;
   final bool darkTiles;
+  final String userMarker;
   final EdgeInsets attributionInsets;
 
   @override
@@ -388,9 +390,9 @@ class _RideMapState extends State<RideMap> {
           width: 64,
           height: 64,
           alignment: Alignment.center,
-          child: const Align(
+            child: Align(
             alignment: Alignment.center,
-            child: IgnorePointer(child: _UserDot()),
+            child: IgnorePointer(child: _UserDot(marker: widget.userMarker)),
           ),
         ),
     ];
@@ -485,7 +487,9 @@ class _RideMapState extends State<RideMap> {
 }
 
 class _UserDot extends StatefulWidget {
-  const _UserDot();
+  const _UserDot({this.marker = 'arrow'});
+
+  final String marker;
 
   @override
   State<_UserDot> createState() => _UserDotState();
@@ -525,21 +529,7 @@ class _UserDotState extends State<_UserDot>
                       .withValues(alpha: 0.28 * (1 - t)),
                 ),
               ),
-              Container(
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF5AB8FF),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 3),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF5AB8FF).withValues(alpha: 0.6),
-                      blurRadius: 12,
-                    ),
-                  ],
-                ),
-              ),
+              RiderMapMarker(kind: widget.marker),
             ],
           ),
         );
@@ -595,6 +585,30 @@ class MapPin extends StatelessWidget {
         ),
         CustomPaint(size: const Size(10, 7), painter: _PinTipPainter(color)),
       ],
+    );
+  }
+}
+
+class RiderMapMarker extends StatelessWidget {
+  const RiderMapMarker({super.key, this.kind = 'arrow', this.color = AppColors.orange});
+
+  final String kind;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final icon = switch (kind) {
+      'sport' => Icons.two_wheeler_rounded,
+      'tour' => Icons.motorcycle_rounded,
+      'enduro' => Icons.terrain_rounded,
+      'cruiser' => Icons.electric_moped_rounded,
+      'naked' => Icons.two_wheeler_outlined,
+      _ => Icons.navigation_rounded,
+    };
+    return Transform.rotate(
+      angle: kind == 'arrow' ? 0 : 0,
+      child: Icon(icon, color: color, size: 42,
+          shadows: const [Shadow(color: Colors.black, blurRadius: 8)]),
     );
   }
 }
