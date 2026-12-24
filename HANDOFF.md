@@ -1,6 +1,6 @@
 # TWIND — передача эстафеты следующему ИИ/разработчику
 
-> **Состояние на 24.12.2026:** версия `0.1.0+7`, новый APK/установщик собраны.
+> **Состояние на 24.12.2026:** версия `0.1.0+8`, новый APK/установщик собраны.
 > Этот файл — краткая и честная картина «что сделано, что не сделано и где грабли».
 > Он дополняет [`AGENTS.md`](AGENTS.md), [`ROADMAP.md`](ROADMAP.md) и
 > [`CHECKLIST.md`](CHECKLIST.md), а не заменяет их.
@@ -14,7 +14,7 @@
 5. Только потом читать код/историю (`docs/PROGRESS.md`, `docs/RELEASE_NOTES.md`,
    `docs/ARCHITECTURE.md` — по необходимости).
 
-**Главное сейчас:** пользователь проверяет карту `0.1.0+6` на своём Android-телефоне
+**Главное сейчас:** пользователь проверяет карту и нижнее меню `0.1.0+8` на своём Android-телефоне
 (`C-10`). В среде сборки нет телефона и эмулятора, поэтому реальный запуск на устройстве
 не проверялся. После подтверждения пользователем — этап **«Навигация по меню»**
 (`N-1…N-6`), затем «Общение и мессенджер», «Лента новостей», «Уведомления».
@@ -28,15 +28,15 @@
 | Название / слоган | **TWIND** — «Больше, чем дорога.» / «Дорога начинается здесь.» |
 | Пакет | `applicationId` / `namespace` / `AppConfig.appId` = `app.rideon.mobile` — **не менять без подтверждения** |
 | База данных | SQLite `rideon.db` (sqflite), документы `settings`/`app`; **не переименовывать без подтверждения** |
-| Версия | `0.1.0+6` (`versionCode 6`, `versionName 0.1.0`) |
+| Версия | `0.1.0+8` (`versionCode 8`, `versionName 0.1.0`) |
 | Платформы | Android (APK; minSdk 24, targetSdk 36); iOS-проект подготовлен, IPA не собран |
 | Стек | Flutter 3.50.3 / Dart 3.14.3, Riverpod 3, GoRouter 18, `flutter_map` 8.4 + `latlong2`, `http`, `crypto`, geolocator, audioplayers; Windows-установщик — Inno Setup 6.7.3 |
 | Карта | `flutter_map`: тайлы OpenStreetMap (`tile.openstreetmap.org`, резерв `tile.openstreetmap.de`), тёмный `ColorFiltered` только на `TileLayer` |
 | Внешние данные | POI — Overpass API (3 зеркала), поиск — Nominatim, маршруты — OSRM (2 сервера); всё без API-ключей, запросы с устройства, `User-Agent: TWIND/0.1.0 (app.rideon.mobile)` |
 | Серверные сервисы | Supabase, LiveKit, push, облачный ИИ — **не подключены**; в UI честный статус «не подключено». Есть SQL-миграции и edge-черновик в `supabase/` |
-| Языки | Русский по умолчанию + английский; `tr('...')` в `lib/core/l10n/l10n.dart`, словарь `lib/core/l10n/en_strings.dart` — **1173 записи**, проверка `python tools/check_l10n.py` → `missing 0` |
+| Языки | Русский по умолчанию + английский; `tr('...')` в `lib/core/l10n/l10n.dart`, словарь `lib/core/l10n/en_strings.dart` — **1175 записей**, проверка `python tools/check_l10n.py` → `missing 0` |
 | Внешний вид | Тёмный деловой UI, плоские поверхности, только векторные иконки, без эмодзи и фото-обложек; токены в `lib/core/theme/` |
-| Тесты | **70 тестов**: `logic_test.dart` — 18, `controller_test.dart` — 32, `map_services_test.dart` — 5, `widget_test.dart` — 15 |
+| Тесты | **71 тест**: `logic_test.dart` — 18, `controller_test.dart` — 32, `map_services_test.dart` — 5, `widget_test.dart` — 16 |
 | Git | Локальный репозиторий `main`, последний коммит `639e4f5`, тег `v0.1.0+6`; remote не создан. Бинарники `releases/*.apk` и `releases/*.exe` в git не входят (`.gitignore`) |
 
 **Видимые названия TWIND сохранять:** `TWIND`, `TWIND HOME`, `TWIND MAPS`, `TWIND RIDE`,
@@ -151,19 +151,19 @@
   `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `TODO.md`,
   `AGENTS.md`.
 
-### Проверки `0.1.0+6`
+### Проверки `0.1.0+8`
 
 | Проверка | Результат |
 | --- | --- |
 | `flutter analyze` | No issues found |
-| `flutter test` | 70 тестов, все прошли |
-| `python tools/check_l10n.py` | `keys 1173 literals 1151 missing 0` (ранее временный `missing.py`, теперь скрипт лежит в репозитории) |
+| `flutter test` | 71 тест, все прошли |
+| `python tools/check_l10n.py` | `keys 1175 literals 1153 missing 0` |
 | Живые запросы тайлов | `tile.openstreetmap.org` 200 image/png 33 888 байт; `tile.openstreetmap.de` 200 image/png 32 985 байт |
 | Живые запросы OSRM | основной и резервный: 200, `code=Ok`, 337 точек, 6,99 км / 13,7 мин (тестовая пара в Москве); у зеркала был один транзиентный таймаут 20 с, затем 56–227 мс |
-| APK | `releases/twind-v0.1.0+7-release.apk` — 65 184 999 байт (62,2 МБ), SHA-256 `9c09e2019032300f29214ef1e07135f35b5e2faef861471629794e2683616e43` |
-| `aapt2` / `classes.dex` | `package name='app.rideon.mobile' versionCode='6' versionName='0.1.0'`, label `TWIND`, `MainActivity`; класс `Lapp/rideon/mobile/MainActivity;` присутствует в `classes.dex`; ABI `arm64-v8a`, `armeabi-v7a`, `x86_64` |
-| Установщик | `releases/TWIND-Setup-0.1.0+7.exe` — 27 966 268 байт (26,7 МБ), SHA-256 `bc3dc0b2e989f33dc774a8cf9eb658c675a23a5a50647425c6b649514d99d97b` |
-| Тихая установка/удаление | код 0; встроенный `twind.apk` совпал по SHA-256 с релизным; `README.md` внутри — версии `+6`; каталог после удаления удалён |
+| APK | `releases/twind-v0.1.0+8-release.apk` — 65 185 047 байт (62,2 МБ), SHA-256 `f601232f3ff643cc60d905e9faac56f284807f474823b9cf841828e5065760b9` |
+| `aapt2` / `classes.dex` | `package name='app.rideon.mobile' versionCode='8' versionName='0.1.0'`, label `TWIND`, `MainActivity`; класс `Lapp/rideon/mobile/MainActivity;` присутствует в `classes.dex`; ABI `arm64-v8a`, `armeabi-v7a`, `x86_64` |
+| Установщик | `releases/TWIND-Setup-0.1.0+8.exe` — 27 971 338 байт (26,7 МБ), SHA-256 `7cd5b3181726a62e25743bf0594534a52a7766938c34933495718efad2bdc096` |
+| Тихая установка/удаление | код 0; встроенный `twind.apk` совпал по SHA-256 с релизным; `README.md` внутри — версии `+8`; каталог после удаления удалён |
 | Запуск на реальном Android | **не проверялся** — в среде сборки нет устройства/эмулятора; проверяет пользователь |
 
 ### Визуальная правка карты после `0.1.0+6`

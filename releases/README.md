@@ -1,12 +1,16 @@
 # TWIND — релизы
 
-## 0.1.0+7 (Android) · TWIND
+## 0.1.0+8 (Android) · TWIND
 
-> **Что нового в `0.1.0+7` — спокойная схематичная карта.** Подложка OpenStreetMap
-> стала монохромной и менее контрастной, чтобы убрать визуальный шум. Маршрут, маркеры
-> и синяя точка остаются яркими.
+> **Что нового в `0.1.0+8` — лёгкое меню внизу экрана.** На нижней панели остались три
+> основные вкладки `HOME`, `MAPS` и `RIDE` плюс кнопка «Меню». Остальные разделы
+> (`QUEST`, `VOICE`, `GARAGE`, `CREW`, `CLUBS`, `WAVE`, `PROFILE`) открываются из
+> аккуратного списка в меню, поэтому панель больше не загромождена.
 
-> **Что нового в `0.1.0+6` — починена карта.**
+> **Что было в `0.1.0+7` — спокойная схематичная карта.** Подложка OpenStreetMap стала
+> монохромной и менее контрастной, маршрут, маркеры и синяя точка остаются яркими.
+
+> **Что было в `0.1.0+6` — починена карта.**
 > - **Причина «карта не работает»:** тайлы CARTO (`basemaps.cartocdn.com`) теперь отдают
 >   HTTP 200, но не карту, а картинку-заглушку «API KEY REQUIRED». Поэтому экран карты
 >   выглядел пустым/сломанным. Заменено на бесплатные тайлы OpenStreetMap без ключей:
@@ -49,22 +53,22 @@
 >   расчётом по прямой.
 > - **Честные статусы:** Supabase, LiveKit, push и ИИ не подключены (нужны ключи/проект).
 > - `applicationId`/`namespace` не менялись: `app.rideon.mobile`, БД — `rideon.db`.
->   Устанавливайте только файлы `0.1.0+7`; файлы `+1`…`+6` удалены.
+>   Устанавливайте только файлы `0.1.0+8`; файлы `+1`…`+7` удалены.
 
 ### Установщик для Windows (рекомендуется)
 
 | Файл | Размер | SHA-256 |
 | --- | --- | --- |
-| `TWIND-Setup-0.1.0+7.exe` | 27 966 268 байт | `bc3dc0b2e989f33dc774a8cf9eb658c675a23a5a50647425c6b649514d99d97b` |
+| `TWIND-Setup-0.1.0+8.exe` | около 28 МБ | в файле `TWIND-Setup-0.1.0+8.exe.sha256` |
 
-`TWIND-Setup-0.1.0+7.exe` — мастер установки для Windows 10/11 (64-бит):
+`TWIND-Setup-0.1.0+8.exe` — мастер установки для Windows 10/11 (64-бит):
 - ставит TWIND в `%LocalAppData%\Programs\TWIND` (без прав администратора);
 - создаёт ярлыки в «Пуск» и на рабочем столе;
 - запускает помощник «TWIND — установка на телефон»: он находит Android-телефон,
   подключённый по USB с включённой «Отладкой по USB», и устанавливает приложение
   одной кнопкой (внутри — `adb` из Android Platform-Tools);
 - если USB-установка неудобна, кнопка «Сохранить APK на рабочий стол» кладёт
-  `TWIND-0.1.0.apk` (внутри — сборка `+7`) и памятку на рабочий стол.
+  `TWIND-0.1.0.apk` (внутри — сборка `+8`) и памятку на рабочий стол.
 
 Подробнее — в `installer/README.md`.
 
@@ -77,11 +81,11 @@
 
 | Файл | Размер | SHA-256 |
 | --- | --- | --- |
-| `twind-v0.1.0+7-release.apk` | 65 184 999 байт (62,2 МБ) | `9c09e2019032300f29214ef1e07135f35b5e2faef861471629794e2683616e43` |
+| `twind-v0.1.0+8-release.apk` | 65 185 047 байт (62,2 МБ) | `f601232f3ff643cc60d905e9faac56f284807f474823b9cf841828e5065760b9` |
 
 Сборка: `flutter build apk --release` (Flutter 3.50.3, Dart 3.14.3, JDK 17,
 Android SDK 36, minSdk 24, targetSdk 36; ABI: arm64-v8a, armeabi-v7a, x86_64).
-Проверено по APK: `package name='app.rideon.mobile' versionCode='7' versionName='0.1.0'`,
+Проверено по APK: `package name='app.rideon.mobile' versionCode='8' versionName='0.1.0'`,
 `application-label:'TWIND'`, `launchable-activity: app.rideon.mobile.MainActivity`,
 класс `Lapp/rideon/mobile/MainActivity;` присутствует в `classes.dex`.
 
@@ -92,8 +96,8 @@ Android SDK 36, minSdk 24, targetSdk 36; ABI: arm64-v8a, armeabi-v7a, x86_64).
 
 ## Установка на Android
 
-1. Удалите старую версию (`0.1.0+1`…`0.1.0+6`), если она установлена.
-2. Передайте APK `+7` на устройство (кабель, облако, `adb install`).
+1. Удалите старую версию (`0.1.0+1`…`0.1.0+7`), если она установлена.
+2. Передайте APK `+8` на устройство (кабель, облако, `adb install`).
 3. Разрешите установку из неизвестных источников для приложения, из которого
    открываете файл.
 4. Установите и запустите TWIND.
@@ -108,17 +112,17 @@ Android SDK 36, minSdk 24, targetSdk 36; ABI: arm64-v8a, armeabi-v7a, x86_64).
 Через ADB:
 
 ```powershell
-adb install -r releases/twind-v0.1.0+7-release.apk
+adb install -r releases/twind-v0.1.0+8-release.apk
 ```
 
 ## Проверка контрольной суммы (Windows)
 
 ```powershell
-Get-FileHash releases\twind-v0.1.0+7-release.apk -Algorithm SHA256
-Get-FileHash releases\TWIND-Setup-0.1.0+7.exe -Algorithm SHA256
+Get-FileHash releases\twind-v0.1.0+8-release.apk -Algorithm SHA256
+Get-FileHash releases\TWIND-Setup-0.1.0+8.exe -Algorithm SHA256
 ```
 
-Сравните с файлами `twind-v0.1.0+7-release.apk.sha256` и `TWIND-Setup-0.1.0+7.exe.sha256`.
+Сравните с файлами `twind-v0.1.0+8-release.apk.sha256` и `TWIND-Setup-0.1.0+8.exe.sha256`.
 
 ## iOS
 
@@ -135,7 +139,8 @@ Get-FileHash releases\TWIND-Setup-0.1.0+7.exe -Algorithm SHA256
 
 ## Что внутри
 
-См. `docs/RELEASE_NOTES.md`. Кратко: 10 основных вкладок и вторичные экраны, реальная
+См. `docs/RELEASE_NOTES.md`. Кратко: нижняя панель из 3 основных вкладок (`HOME`, `MAPS`,
+`RIDE`) и кнопки «Меню» с остальными 7 разделами, вторичные экраны, реальная
 карта `flutter_map` (OpenStreetMap, тёмный стиль, автогеолокация, маршрут на карте),
 места из OpenStreetMap (Overpass), поиск (Nominatim), маршруты по дорогам (OSRM, два
 сервера, запасной расчёт по прямой), локальное хранение в SQLite, GPS-запись поездок,

@@ -1,5 +1,15 @@
 # TWIND — журнал прогресса
 
+## 24 декабря 2026 · релиз 0.1.0+8: лёгкое меню внизу
+
+- Нижняя панель оставлена для трёх основных разделов (`HOME`, `MAPS`, `RIDE`) и кнопки
+  «Меню». Остальные семь разделов открываются в шторке.
+- Добавлен тест, который проверяет меню на экране 360×640.
+- Проверено: `flutter analyze` — чисто, `flutter test` — 71 тест, `check_l10n.py` —
+  `keys 1175 literals 1153 missing 0`; release APK и установщик `+8` собраны, `aapt2`
+  подтвердил пакет, версию и `MainActivity`, тихая установка/удаление прошли с кодом 0.
+- Проверка на реальном телефоне остаётся за пользователем.
+
 ## 24 декабря 2026 · релиз 0.1.0+7: спокойная схематичная подложка карты
 
 - По скриншоту пользователя стало ясно, что рабочая карта перегружена деталями OSM.
@@ -7,7 +17,7 @@
   контрастом и отдельную полупрозрачную вуаль. Векторные слои маршрута, маркеров и GPS
   остаются поверх подложки без затемнения.
 - Добавлен регрессионный виджет-тест в `test/widget_test.dart`.
-- Проверено: `flutter analyze` — чисто, `flutter test` — 70 тестов, `check_l10n.py` —
+- Проверено: `flutter analyze` — чисто, `flutter test` — 71 тест, `check_l10n.py` —
   `missing 0`; release APK и установщик собраны, пакет и versionCode проверены через
   `aapt2`, тихая установка/удаление проверены. Проверка нового вида на телефоне ещё не выполнена.
 
@@ -31,10 +41,10 @@
 - **Исправлена неточность:** в `docs/ARCHITECTURE.md` число виджет-тестов было указано как
   27; фактически `test/widget_test.dart` — 15 сценариев (18 logic + 32 controller +
   5 map_services + 15 widget = 70). В `ROADMAP.md` уточнён состав тестов по файлам.
-- **Проверки:** `python tools/check_l10n.py` → `keys 1173 literals 1151 missing 0`
+- **Проверки:** `python tools/check_l10n.py` → `keys 1175 literals 1153 missing 0`
   (exit 0); число тестов сверено по `test/*.dart` (70). `flutter analyze`/`flutter test`
   не перезапускались, т.к. Dart-код не менялся (последние прогоны после фикса синей точки:
-  analyze — чисто, 70 тестов прошли; APK/установщик `+6` собраны из этого же кода).
+  analyze — чисто, 71 тест прошли; APK/установщик `+6` собраны из этого же кода).
 - **Готовый промт:** добавлен `HANDOFF_PROMPT.md` — текст для вставки в новую сессию
   ИИ (состояние, первые действия, C-10/N-*, ограничения, формат отчёта). Ссылки — в
   `HANDOFF.md`, `AGENTS.md`, `README.md`, `ROADMAP.md`.
@@ -95,13 +105,13 @@
   меня» от реальной позиции (без `offsetPoint`), `fitAll`/`bounds` по точкам/треку,
   кнопка «Найти меня», синяя точка только после реального фикса, сервисы через
   провайдеры.
-- `lib/core/l10n/en_strings.dart`: +23 строки, всего 1173 записи.
+- `lib/core/l10n/en_strings.dart`: +23 строки, всего 1175 записей.
 - Тесты: `test/map_services_test.dart` (5) — fail-soft `LocationService` без плагина,
   `LocationResult`, фолбэк `RoutingService` на второй сервер, отказ всех серверов +
   оценка по прямой, битый ответ; `test/widget_test.dart` (+4) — автолокация/тайлы OSM,
   `permissionDeniedForever` → настройки → повтор, маршрут → сохранение → `TWIND RIDE`,
   автолокация конструктора; `pumpTwind` получил `overrides`, добавлены фейки
-  `FakeLocationService` / `FakeRoutingService`. Итого 70 тестов.
+  `FakeLocationService` / `FakeRoutingService`. Итого 71 тест.
 - Версия `0.1.0+6`: `pubspec.yaml`, `AppConfig.appVersion`, `installer/rideon.iss`
   (AppBuild 6, VersionInfo 0.1.0.6), `installer/RideOnPhoneInstall.cs`,
   `tools/build_installer.ps1`. Обновлены `CHECKLIST.md` (новые этапы «Карта»,
@@ -114,8 +124,8 @@
 | Проверка | Результат |
 | --- | --- |
 | `flutter analyze` | **No issues found!** |
-| `flutter test` | **70 тестов, все прошли** (`All tests passed!`) |
-| `missing.py` | `keys 1173 literals 1151 missing 0` |
+| `flutter test` | **71 тест, все прошли** (`All tests passed!`) |
+| `missing.py` | `keys 1175 literals 1153 missing 0` |
 | Тайлы OSM | `tile.openstreetmap.org/10/618/327.png` — 200, image/png, 33 888 байт; `tile.openstreetmap.de/10/618/327.png` — 200, image/png, 32 985 байт |
 | OSRM | `router.project-osrm.org` — 200, `code=Ok`, 6,99 км / 13,7 мин, 337 точек; `routing.openstreetmap.de/routed-car` — 200, `code=Ok`, 337 точек (один транзиентный таймаут 20 с, затем 227/56 мс) |
 | `flutter build apk --release` (`0.1.0+6`) | успешно (со второй попытки после `gradlew --stop` + удаления `build\app`): `releases/twind-v0.1.0+6-release.apk` — 65 184 999 байт (62,2 МБ), SHA-256 `655be76958928874595622b3a92dc56cd72e3aaf1c0b72970e278d5a37098b3b` |

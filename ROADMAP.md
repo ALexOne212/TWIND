@@ -23,13 +23,14 @@
 
 ## Пульс на 24.12.2026
 
-- **Версия:** `0.1.0+7` (`versionCode 7`, `app.rideon.mobile`, БД `rideon.db`).
+- **Версия:** `0.1.0+8` (`versionCode 8`, `app.rideon.mobile`, БД `rideon.db`).
 - **Статус:** карта починена и собрана в `0.1.0+6`: тайлы OpenStreetMap (вместо
   CARTO-заглушки «API KEY REQUIRED») с резервным зеркалом и тёмным стилем, автозапрос
   геолокации при открытии карты с понятными статусами, синяя точка райдера, маршрут по
   дорогам OSRM прямо на карте (сохранение и запуск в `TWIND RIDE`), исправленный
-  конструктор маршрутов. `flutter analyze` — чисто, `flutter test` — 70 тестов,
-  `python tools/check_l10n.py` — `keys 1173 literals 1151 missing 0`.
+  конструктор маршрутов. В `+8` нижняя панель содержит `HOME`, `MAPS`, `RIDE` и кнопку
+  «Меню» для остальных разделов. `flutter analyze` — чисто, `flutter test` — 71 тест,
+  `python tools/check_l10n.py` — `keys 1175 literals 1153 missing 0`.
   В `+7` подложка дополнительно приглушена до схематичного вида.
 - **Git:** локальный репозиторий (`main`), релиз `0.1.0+6` закоммичен и помечен тегом
   `v0.1.0+6` (предыдущий `v0.1.0+5` — коммит `0adfd92`). Remote ещё не создан.
@@ -44,8 +45,8 @@
   (новые этапы «Карта», «Навигация по меню», «Общение и мессенджер», «Лента новостей»,
   «Уведомления»), `ROADMAP.md`, `HANDOFF.md`, `docs/PROGRESS.md`, `docs/RELEASE_NOTES.md`,
   README и релизные документы.
-- **Следующий шаг:** пользователь проверяет карту на телефоне в `0.1.0+6` (`C-10`);
-  затем — этап «Навигация по меню» (`N-1…N-6`), далее «Общение и мессенджер», «Лента
+- **Следующий шаг:** пользователь проверяет карту и меню на телефоне в `0.1.0+8` (`C-10`);
+  затем — полный проход навигации (`N-1…N-6`), далее «Общение и мессенджер», «Лента
   новостей», «Уведомления». Новый ИИ начинает с `HANDOFF.md` → `ROADMAP.md` →
   `CHECKLIST.md`.
 - **Блокеры:** для P2 нужны проект Supabase и ключи; для стора — собственный keystore;
@@ -94,7 +95,7 @@
 | Стек | Flutter 3.50.3 / Dart 3.14.3, Riverpod 3, GoRouter 18, `flutter_map` 8.4 + `latlong2`, `http`, `crypto`, geolocator, audioplayers, Inno Setup 6.7.3 (установщик Windows) |
 | Внешние сервисы | Тайлы OpenStreetMap (`tile.openstreetmap.org` + резерв `tile.openstreetmap.de`), Overpass (3 зеркала), OSRM (`router.project-osrm.org` + резерв `routing.openstreetmap.de/routed-car`), Nominatim — без ключей, запросы с устройства, `User-Agent: TWIND/0.1.0 (app.rideon.mobile)` |
 | Серверные сервисы | Supabase, LiveKit, push, облачный ИИ — **не подключены** (честный статус в UI); есть SQL-миграции и edge-черновик |
-| Языки | Русский по умолчанию + английский; `tr('...')` в `lib/core/l10n/l10n.dart`, словарь `lib/core/l10n/en_strings.dart` (1173 записи, `tools/check_l10n.py`: `missing 0`) |
+| Языки | Русский по умолчанию + английский; `tr('...')` в `lib/core/l10n/l10n.dart`, словарь `lib/core/l10n/en_strings.dart` (1175 записей, `tools/check_l10n.py`: `missing 0`) |
 | Дизайн | Тёмный деловой UI, плоские поверхности, только векторные иконки, без эмодзи и фото-обложек; токены в `lib/core/theme/` |
 | Гоночные принципы | Без демо-контента; без наград за скорость; геолокация приватна (согласие), дом маскируется; TWIND — не экстренная служба |
 
@@ -113,7 +114,7 @@ lib/
   features/                  — экраны по доменам (auth, onboarding, feed, map, places, routes, ride, ...)
   widgets/common.dart        — AppPage, InfoBanner, PrimaryButton, FieldLabel, TagPill и др.
   widgets/ride_map.dart      — RideMap (OSM-тайлы, маркеры, линии, камера, атрибуция)
-test/                        — logic_test.dart (18), controller_test.dart (32), map_services_test.dart (5), widget_test.dart (15) — всего 70 тестов
+test/                        — logic_test.dart (18), controller_test.dart (32), map_services_test.dart (5), widget_test.dart (16) — всего 71 тест
 admin/                       — веб-админка (статические HTML/CSS/JS, mock-E2E)
 supabase/                    — migrations/0001_init.sql, 0002_admin.sql, functions/trip-assistant (черновики)
 installer/                   — rideon.iss, RideOnPhoneInstall.cs (TWIND — установка на телефон)
@@ -200,6 +201,7 @@ python tools\check_l10n.py   # keys 1173 literals 1151 missing 0
 
 | Версия | APK | Размер | SHA-256 APK | Установщик | Размер | SHA-256 Setup |
 | --- | --- | --- | --- | --- | --- | --- |
+| `0.1.0+8` | `releases/twind-v0.1.0+8-release.apk` | 65 185 047 байт (62,2 МБ) | `f601232f3ff643cc60d905e9faac56f284807f474823b9cf841828e5065760b9` | `releases/TWIND-Setup-0.1.0+8.exe` | 27 971 338 байт (26,7 МБ) | `7cd5b3181726a62e25743bf0594534a52a7766938c34933495718efad2bdc096` |
 | `0.1.0+7` | `releases/twind-v0.1.0+7-release.apk` | 65 184 999 байт (62,2 МБ) | `9c09e2019032300f29214ef1e07135f35b5e2faef861471629794e2683616e43` | `releases/TWIND-Setup-0.1.0+7.exe` | 27 966 268 байт (26,7 МБ) | `bc3dc0b2e989f33dc774a8cf9eb658c675a23a5a50647425c6b649514d99d97b` |
 | `0.1.0+6` | `releases/twind-v0.1.0+6-release.apk` | 65 184 999 байт (62,2 МБ) | `655be76958928874595622b3a92dc56cd72e3aaf1c0b72970e278d5a37098b3b` | `releases/TWIND-Setup-0.1.0+6.exe` | 27 966 652 байт (26,7 МБ) | `410370833adcf4286bc715c0e98596002f8f7e287585a30182066cb0a1e49371` |
 | `0.1.0+5` (удалён из `releases/` 24.12.2026) | `releases/twind-v0.1.0+5-release.apk` | 65 070 311 байт (62,1 МБ) | `15b46cea8828b1d4484bfc2231a98507e9675fd18b8b7b0efa6f65c253535613` | `releases/TWIND-Setup-0.1.0+5.exe` | 27 924 555 байт (26,6 МБ) | `ecc6f18cbcc7f6f4db3bf99e5a9d5369d2d1733a02bc8df86042abcaf17c3c35` |
@@ -278,6 +280,20 @@ Remote-репозиторий и проверка CI, собственный key
 - **Git:** ...
 - **Где остановились / дальше:** ...
 ```
+
+### 24.12.2026 · Релиз `0.1.0+8`: нижнее меню и новые артефакты
+
+- **Сделано:** нижняя панель оставлена для `HOME`, `MAPS`, `RIDE` и кнопки «Меню»;
+  остальные семь разделов открываются из шторки. Добавлены строки RU/EN, проверка меню
+  на экране 360×640, версия поднята до `0.1.0+8`.
+- **Проверено:** `flutter analyze` — чисто; `flutter test` — 71 тест; `python tools/check_l10n.py`
+  — `keys 1175 literals 1153 missing 0`; `aapt2` подтвердил `versionCode 8`, пакет
+  `app.rideon.mobile`, `TWIND` и `MainActivity`; тихая установка/удаление — код 0,
+  встроенный APK совпал по SHA-256.
+- **Git:** подготовлены изменения для коммита и тега `v0.1.0+8`; бинарники не входят
+  в Git, контрольные суммы и документация входят.
+- **Где остановились / дальше:** пользователь устанавливает `+8` и проверяет на телефоне
+  спокойный вид карты, нижнее меню, геолокацию и маршрут. В среде сборки устройства нет.
 
 ### 24.12.2026 · Передача эстафеты: `HANDOFF.md` и встроенный `tools/check_l10n.py`
 

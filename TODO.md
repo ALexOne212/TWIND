@@ -13,7 +13,7 @@
 - [x] Ассеты: 12 обложек-исходников, иконка, сплэш, 3 трека, шрифты (`tools/`), логотип TWIND.
 - [x] `flutter create` (android, ios), `pubspec.yaml`, шрифты, иконки, splash.
 - [x] Дизайн-система (цвета, тема, типографика, плоские поверхности).
-- [x] Локализация ru/en: `tr(...)` + `lib/core/l10n/en_strings.dart` (1173 записи, покрытие 100%, русский по умолчанию, переключение без перезапуска).
+- [x] Локализация ru/en: `tr(...)` + `lib/core/l10n/en_strings.dart` (1175 записей, покрытие 100%, русский по умолчанию, переключение без перезапуска).
 - [x] Модели данных и SQLite-хранилище (`docs`-коллекции, `rideon.db`).
 - [x] Репозиторий (Riverpod `Notifier`) и чистое стартовое состояние `buildInitialState()` без демо-данных.
 - [x] Роутер GoRouter: `ShellRoute` с 10 вкладками (38 маршрутов), вторичные маршруты вне shell.
@@ -43,17 +43,17 @@
 - [x] `supabase/config.toml`, `supabase/README.md`, `env/example.json`.
 - [x] GitHub Actions: `android.yml` (analyze/test/APK), `ios.yml` (macOS, no-codesign).
 
-## Проверка и релиз (`0.1.0+7`)
+## Проверка и релиз (`0.1.0+8`)
 - [x] Причина нерабочей карты найдена: CARTO-тайлы отдают HTTP 200 с заглушкой «API KEY REQUIRED» (~2 КБ); заменены на бесплатные тайлы OpenStreetMap + резервное зеркало, тёмный фильтр только на слой тайлов, атрибуция OSM.
 - [x] Геолокация: `LocationService.locate()` со статусами и fallback high→medium→lastKnown, запрос разрешения, карточка ошибки с «Настройки»/«Повторить», повтор при возврате из настроек; автолокация при открытии карты и конструктора маршрута.
 - [x] Маршрут на карте: «Маршрут» → «Старт от меня» / тап / поиск → OSRM (основной + резерв `routing.openstreetmap.de`) → линия, км/мин, «Сохранить», «В RIDE», сброс; при недоступности OSRM — схема по прямой.
 - [x] `RideMap`: явные `focus`/`focusNonce`/`focusZoom`, корректный `minZoom`, `fitAll` по `bounds`, без лишних перецентровок; исправлен `const`-`headers` для `TileLayer`.
-- [x] Новые строки RU/EN (+23; `en_strings.dart` — 1173 записи, `missing.py`: `keys 1173 literals 1151 missing 0`).
-- [x] Тесты: +9 (`map_services_test.dart` — 5, виджет-тесты карты — 4); `flutter test` — 70 тестов, все прошли; `flutter analyze` — No issues found.
+- [x] Новые строки RU/EN (+23; `en_strings.dart` — 1175 записей, `missing.py`: `keys 1175 literals 1153 missing 0`).
+- [x] Тесты: +9 (`map_services_test.dart` — 5, виджет-тесты карты — 4); `flutter test` — 71 тест, все прошли; `flutter analyze` — No issues found.
 - [x] Живые запросы: тайлы OSM 200 (33 888 / 32 985 байт, image/png), OSRM основной и резервный 200 (`code=Ok`, 337 точек).
-- [x] `flutter build apk --release` — 65 184 999 байт (62,2 МБ), `releases/twind-v0.1.0+6-release.apk`, SHA-256 `655be76958928874595622b3a92dc56cd72e3aaf1c0b72970e278d5a37098b3b`; `aapt2`: `versionCode 6`, `versionName 0.1.0`, `app.rideon.mobile`, label `TWIND`, `MainActivity`; класс в `classes.dex`.
-- [x] Установщик Windows: `releases/TWIND-Setup-0.1.0+6.exe` — 27 966 652 байт (26,7 МБ), SHA-256 `410370833adcf4286bc715c0e98596002f8f7e287585a30182066cb0a1e49371`; тихая установка/удаление — код 0, встроенный `twind.apk` совпал по SHA-256; встроенный `README.md` актуален.
-- [x] Старые файлы `+5` удалены из `releases/`; версии и документы обновлены; коммит и тег `v0.1.0+6`.
+- [x] `flutter build apk --release` — 65 185 047 байт (62,2 МБ), `releases/twind-v0.1.0+8-release.apk`, SHA-256 `f601232f3ff643cc60d905e9faac56f284807f474823b9cf841828e5065760b9`; `aapt2`: `versionCode 8`, `versionName 0.1.0`, `app.rideon.mobile`, label `TWIND`, `MainActivity`.
+- [x] Установщик Windows: `releases/TWIND-Setup-0.1.0+8.exe` — 27 971 338 байт (26,7 МБ), SHA-256 `7cd5b3181726a62e25743bf0594534a52a7766938c34933495718efad2bdc096`; тихая установка/удаление — код 0, встроенный `twind.apk` совпал по SHA-256; встроенный `README.md` актуален.
+- [x] Старые файлы `+6/+7` удалены из `releases/`; версии и документы обновлены; коммит и тег `v0.1.0+8`.
 - [ ] Проверка карты `0.1.0+6` на реальном Android-устройстве (пользователь): тайлы, разрешение геолокации, синяя точка, маршрут, «Сохранить», «В RIDE».
 
 ## Визуальная доработка карты

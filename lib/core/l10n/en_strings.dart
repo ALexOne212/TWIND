@@ -1174,4 +1174,6 @@ const Map<String, String> enStrings = {
   'Прокладываю маршрут по дорогам…': 'Building a road route…',
   'Только для меня': 'Only for me',
   'Точки слишком близко друг к другу — выберите место подальше': 'The points are too close — choose a place further away',
+  'Меню': 'Menu',
+  'Остальные разделы TWIND': 'Other TWIND sections',
 };

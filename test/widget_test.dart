@@ -336,13 +336,37 @@ void main() {
     tester.view.resetViewInsets();
   });
 
-  testWidgets('ten main screens switch smoothly', (tester) async {
+  testWidgets('dock keeps three main tabs and moves the rest into the menu', (
+    tester,
+  ) async {
     final h = await pumpTwind(tester, initial: onboardedState());
 
     expect(find.byType(FeedScreen), findsOneWidget);
     expect(find.text('TWIND HOME'), findsOneWidget);
 
-    // Every primary screen is reachable from the dock and rendered in the shell.
+    // The dock is intentionally light: three primary tabs + the menu button.
+    expect(find.text('HOME'), findsOneWidget);
+    expect(find.text('MAPS'), findsOneWidget);
+    expect(find.text('RIDE'), findsOneWidget);
+    expect(find.text('Меню'), findsOneWidget);
+    for (final hidden in [
+      'QUEST',
+      'VOICE',
+      'GARAGE',
+      'CREW',
+      'CLUBS',
+      'WAVE',
+      'PROFILE',
+    ]) {
+      expect(
+        find.text(hidden),
+        findsNothing,
+        reason: '$hidden should live inside the Меню sheet, not on the dock',
+      );
+    }
+
+    // Every primary screen is still reachable: three from the dock and the
+    // rest from the Меню sheet.
     final screens = <String, Type>{
       'MAPS': MapScreen,
       'RIDE': RideModeScreen,
@@ -356,7 +380,15 @@ void main() {
       'HOME': FeedScreen,
     };
     for (final entry in screens.entries) {
-      await tester.tap(find.text(entry.key).last);
+      if (entry.key == 'HOME' ||
+          entry.key == 'MAPS' ||
+          entry.key == 'RIDE') {
+        await tester.tap(find.text(entry.key));
+      } else {
+        await tester.tap(find.text('Меню'));
+        await settle(tester);
+        await tester.tap(find.text(entry.key).last);
+      }
       await settle(tester);
       expect(
         find.byType(entry.value),
@@ -365,6 +397,38 @@ void main() {
       );
       expect(tester.takeException(), isNull, reason: 'Tab ${entry.key}');
     }
+    expect(h.state.posts, isEmpty);
+  });
+
+  testWidgets('menu sheet stays usable on a narrow 360x640 screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    final h = await pumpTwind(tester, initial: onboardedState());
+    expect(find.text('Меню'), findsOneWidget);
+
+    await tester.tap(find.text('Меню'));
+    await settle(tester);
+    expect(find.text('Остальные разделы TWIND'), findsOneWidget);
+    for (final label in [
+      'QUEST',
+      'VOICE',
+      'GARAGE',
+      'CREW',
+      'CLUBS',
+      'WAVE',
+      'PROFILE',
+    ]) {
+      expect(find.text(label), findsOneWidget);
+    }
+
+    await tester.tap(find.text('PROFILE'));
+    await settle(tester);
+    expect(find.byType(ProfileScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
     expect(h.state.posts, isEmpty);
   });
 

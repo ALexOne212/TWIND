@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/l10n/l10n.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/common.dart';
 
@@ -170,12 +171,44 @@ class _AnimatedContentState extends State<_AnimatedContent>
 bool _isActive(String location, _ShellTab tab) =>
     location == tab.path || location.startsWith('${tab.path}/');
 
+/// Bottom dock for phones: only the three primary TWIND destinations stay on
+/// the bar, while the remaining sections live in a "Меню" sheet so the bar
+/// stays light and readable on narrow screens.
 class _BottomDock extends StatelessWidget {
   const _BottomDock({required this.location});
   final String location;
 
+  static const _primaryCount = 3;
+
+  Future<void> _openMenu(
+    BuildContext context,
+    List<_ShellTab> tabs,
+  ) async {
+    await showAppSheet<void>(
+      context,
+      title: tr('Меню'),
+      subtitle: tr('Остальные разделы TWIND'),
+      builder: (sheetContext) => Column(
+        children: [
+          for (final t in tabs)
+            _MenuTile(
+              tab: t,
+              active: _isActive(location, t),
+              onTap: () {
+                Navigator.of(sheetContext).pop();
+                context.go(t.path);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final primary = _tabs.take(_primaryCount).toList();
+    final secondary = _tabs.skip(_primaryCount).toList();
+    final secondaryActive = secondary.any((t) => _isActive(location, t));
     return Container(
       decoration: const BoxDecoration(
         color: Color(0xFF0E1015),
@@ -185,31 +218,122 @@ class _BottomDock extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: Row(
             children: [
-              Row(
-                children: [
-                  for (final t in _tabs.take(5))
-                    Expanded(
-                      child: _DockItem(
-                        tab: t,
-                        active: _isActive(location, t),
-                      ),
-                    ),
-                ],
+              for (final t in primary)
+                Expanded(
+                  child: _DockItem(tab: t, active: _isActive(location, t)),
+                ),
+              Expanded(
+                child: _MenuDockItem(
+                  active: secondaryActive,
+                  onTap: () => _openMenu(context, secondary),
+                ),
               ),
-              Row(
-                children: [
-                  for (final t in _tabs.skip(5))
-                    Expanded(
-                      child: _DockItem(
-                        tab: t,
-                        active: _isActive(location, t),
-                      ),
-                    ),
-                ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuDockItem extends StatelessWidget {
+  const _MenuDockItem({required this.active, required this.onTap});
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = active ? AppColors.orange : AppColors.textDim;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        height: 46,
+        margin: const EdgeInsets.symmetric(horizontal: 2),
+        decoration: BoxDecoration(
+          color: active
+              ? AppColors.orange.withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.menu_rounded, size: 19, color: tint),
+            const SizedBox(height: 2),
+            Text(
+              tr('Меню'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.body(
+                9.5,
+                weight: active ? FontWeight.w800 : FontWeight.w600,
+                color: active ? AppColors.orange : AppColors.textDim,
+                letterSpacing: 0.3,
+                height: 1.1,
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuTile extends StatelessWidget {
+  const _MenuTile({
+    required this.tab,
+    required this.active,
+    required this.onTap,
+  });
+  final _ShellTab tab;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tint = active ? AppColors.orange : AppColors.textDim;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 52),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: active
+                ? AppColors.orange.withValues(alpha: 0.12)
+                : AppColors.cardHi,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: active ? AppColors.orange : AppColors.stroke,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                active ? tab.activeIcon : tab.icon,
+                size: 22,
+                color: active ? AppColors.orange : AppColors.text,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  tab.label,
+                  style: AppText.body(
+                    13,
+                    weight: FontWeight.w700,
+                    color: active ? AppColors.orange : AppColors.text,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, size: 20, color: tint),
             ],
           ),
         ),
