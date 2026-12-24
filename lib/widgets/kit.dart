@@ -66,19 +66,12 @@ class TileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = Container(
+    final content = GlassPanel(
       padding: padding,
-      decoration: BoxDecoration(
-        color: highlight
-            ? AppColors.orange.withValues(alpha: 0.08)
-            : AppColors.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: highlight
-              ? AppColors.orange.withValues(alpha: 0.35)
-              : AppColors.stroke,
-        ),
-      ),
+      radius: 20,
+      border: highlight
+          ? Border.all(color: AppColors.orange.withValues(alpha: 0.35))
+          : null,
       child: Row(
         children: [
           if (leading != null) ...[leading!, const SizedBox(width: 12)],
@@ -148,15 +141,10 @@ class SwitchTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassPanel(
       padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: value ? color.withValues(alpha: 0.3) : AppColors.stroke,
-        ),
-      ),
+      radius: 20,
+      border: value ? Border.all(color: color.withValues(alpha: 0.3)) : null,
       child: Row(
         children: [
           if (icon != null) ...[
