@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../data/models.dart';
@@ -35,20 +36,32 @@ class RouteResult {
   }
 }
 
-/// Driving routes from the public OSRM routing server (no API key required).
-/// The service is free and rate-limited, so every call fails softly to a
-/// straight-line estimate instead of blocking the UI.
+/// Driving routes from public OSRM-compatible servers (no API key required).
+/// The demo server is rate-limited and can be unreachable from some networks,
+/// so a second keyless mirror is tried before failing softly to a straight-line
+/// estimate instead of blocking the UI.
 class RoutingService {
-  const RoutingService();
+  const RoutingService({this.client});
 
-  static const String _base =
-      'https://router.project-osrm.org/route/v1/driving/';
-  static const Duration _timeout = Duration(seconds: 16);
+  /// Optional HTTP client used in tests; production uses [http.get].
+  final http.Client? client;
+
+  /// Keyless OSRM-compatible endpoints, tried in order.
+  static const List<String> _servers = [
+    'https://router.project-osrm.org/route/v1/driving/',
+    'https://routing.openstreetmap.de/routed-car/route/v1/driving/',
+  ];
+  static const Map<String, String> _headers = {
+    'User-Agent': PlacesService.userAgent,
+    'Accept': 'application/json',
+  };
+  static const Duration _timeout = Duration(seconds: 8);
   static const int _maxWaypoints = 24;
   static final Map<String, RouteResult> _cache = {};
 
   /// Builds a road route through [waypoints] in order.
-  /// Returns null when OSRM cannot be reached or rejects the request.
+  /// Returns null when every routing server cannot be reached or rejects the
+  /// request.
   Future<RouteResult?> route(List<GeoPoint> waypoints) async {
     if (waypoints.length < 2) return null;
     final cleaned = <GeoPoint>[];
@@ -64,50 +77,52 @@ class RoutingService {
         .join(';');
     final cached = _cache[coords];
     if (cached != null) return cached;
-    try {
-      final uri = Uri.parse(
-        '$_base$coords?overview=full&geometries=geojson&steps=false',
-      );
-      final res = await http
-          .get(
-            uri,
-            headers: const {
-              'User-Agent': PlacesService.userAgent,
-              'Accept': 'application/json',
-            },
-          )
-          .timeout(_timeout);
-      if (res.statusCode != 200) return null;
-      final json = jsonDecode(utf8.decode(res.bodyBytes));
-      if (json is! Map || json['code'] != 'Ok') return null;
-      final routes = json['routes'];
-      if (routes is! List || routes.isEmpty) return null;
-      final first = routes.first;
-      if (first is! Map) return null;
-      final geometry = first['geometry'];
-      final coordsRaw = geometry is Map ? geometry['coordinates'] : null;
-      if (coordsRaw is! List || coordsRaw.length < 2) return null;
-      final points = <GeoPoint>[];
-      for (final c in coordsRaw) {
-        if (c is List && c.length >= 2) {
-          final lng = _num(c[0]), lat = _num(c[1]);
-          if (lat != null && lng != null) points.add(GeoPoint(lat, lng));
-        }
+
+    final query = '$coords?overview=full&geometries=geojson&steps=false';
+    for (final server in _servers) {
+      try {
+        final uri = Uri.parse('$server$query');
+        final res = client != null
+            ? await client!.get(uri, headers: _headers).timeout(_timeout)
+            : await http.get(uri, headers: _headers).timeout(_timeout);
+        if (res.statusCode != 200) continue;
+        final result = _parse(res);
+        if (result == null) continue;
+        _cache[coords] = result;
+        return result;
+      } catch (_) {
+        // Try the next server.
       }
-      if (points.length < 2) return null;
-      final distM = _num(first['distance']) ?? 0;
-      final durS = _num(first['duration']) ?? 0;
-      final result = RouteResult(
-        points: points,
-        distanceKm: distM / 1000,
-        durationMin: (durS / 60).round().clamp(1, 100000),
-        onRoads: true,
-      );
-      _cache[coords] = result;
-      return result;
-    } catch (_) {
-      return null;
     }
+    return null;
+  }
+
+  static RouteResult? _parse(http.Response res) {
+    final json = jsonDecode(utf8.decode(res.bodyBytes));
+    if (json is! Map || json['code'] != 'Ok') return null;
+    final routes = json['routes'];
+    if (routes is! List || routes.isEmpty) return null;
+    final first = routes.first;
+    if (first is! Map) return null;
+    final geometry = first['geometry'];
+    final coordsRaw = geometry is Map ? geometry['coordinates'] : null;
+    if (coordsRaw is! List || coordsRaw.length < 2) return null;
+    final points = <GeoPoint>[];
+    for (final c in coordsRaw) {
+      if (c is List && c.length >= 2) {
+        final lng = _num(c[0]), lat = _num(c[1]);
+        if (lat != null && lng != null) points.add(GeoPoint(lat, lng));
+      }
+    }
+    if (points.length < 2) return null;
+    final distM = _num(first['distance']) ?? 0;
+    final durS = _num(first['duration']) ?? 0;
+    return RouteResult(
+      points: points,
+      distanceKm: distM / 1000,
+      durationMin: (durS / 60).round().clamp(1, 100000),
+      onRoads: true,
+    );
   }
 
   static List<GeoPoint> _decimate(List<GeoPoint> pts, int max) {
@@ -126,3 +141,8 @@ class RoutingService {
     return null;
   }
 }
+
+/// Overridable in tests so the map can be checked without network access.
+final routingServiceProvider = Provider<RoutingService>(
+  (ref) => const RoutingService(),
+);

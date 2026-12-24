@@ -1,5 +1,106 @@
 # TWIND — журнал прогресса
 
+## 24 декабря 2026 · версия 0.1.0+6 (починена карта)
+
+### Причина
+
+Пользователь сообщил: карта «не работает, не ищет геолокацию, не строит маршруты и не
+видит пользователя на карте». Диагностика (чтение кода + живые запросы) выявила:
+
+1. **Главная причина:** CARTO-тайлы `https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png`
+   отвечают HTTP 200, но отдают картинку-заглушку ~2 КБ «API KEY REQUIRED —
+   carto.com/basemaps/apikey». Подложка карты выглядела пустой/сломанной.
+2. `MapScreen` не запрашивал геолокацию при открытии — только по кнопке; карта
+   открывалась на Москве по умолчанию (`me.pos`), POI грузились по ней же.
+3. `LocationService.currentPosition()` возвращал `null` на любую ошибку без причины,
+   без запроса разрешения и без запасного определения (medium/last known).
+4. На главной карте не было построения маршрута — только слой сохранённых маршрутов.
+5. `RideMap` масштабировал зум через `minZoom` (0.9 → 12.15), перецентровывался на
+   любое изменение `userPos`; атрибуция была перекрыта нижними панелями.
+6. В конструкторе маршрутов «Старт от меня» ставил точку со сдвигом от центра Москвы,
+   а не реальную позицию; OSRM не имел резервного сервера.
+
+### Что сделано
+
+- `lib/widgets/ride_map.dart`: тайлы `https://tile.openstreetmap.org/{z}/{x}/{y}.png`,
+  `fallbackUrl` `https://tile.openstreetmap.de/{z}/{x}/{y}.png`, `User-Agent` из
+  `PlacesService.userAgent`; `ColorFiltered` с тёмной матрицей (`kDarkMapFilter`)
+  только на `TileLayer`; атрибуция «© OpenStreetMap contributors» с
+  `attributionInsets`; `focus` / `focusNonce` / `focusZoom`; `fitAll` по `bounds`;
+  камера не перецентрируется на каждое изменение `userPos`; изменяемая map для
+  `NetworkTileProvider.headers` (иначе `TileLayer` падает на `const`-map).
+- `lib/core/services/location_service.dart`: `LocationResult` (позиция или причина:
+  `serviceDisabled`, `permissionDenied`, `permissionDeniedForever`, `timeout`,
+  `unavailable`, признак `stale`); `locate()` — проверка GPS, запрос разрешения,
+  high → medium → последняя известная позиция ≤30 мин; `openLocationSettings()` /
+  `openAppSettings()`; `currentPosition()` и `positionStream()` сохранены;
+  `locationServiceProvider`.
+- `lib/core/services/routing_service.dart`: серверы
+  `router.project-osrm.org/route/v1/driving/` и резерв
+  `routing.openstreetmap.de/routed-car/route/v1/driving/`, таймаут 8 с, отбраковка
+  битых ответов, кэш, `RouteResult.estimate` по прямой при недоступности,
+  `routingServiceProvider`.
+- `lib/features/map/map_screen.dart`: автолокация при открытии; карточка ошибки с
+  «Настройки» / «Повторить» и повтором при возврате из настроек; фокус/зум на райдере,
+  синяя точка только после реального GPS-фикса (не на Москве по умолчанию — чтобы не
+  показывать ложную позицию при отказе в доступе), перезагрузка POI по новой позиции;
+  планировщик маршрута на карте:
+  «Маршрут» → «Старт от меня» / тап по карте / поиск → OSRM → линия, км/мин, бейдж
+  «По дорогам OSRM» / «По прямой», «Повторить по дорогам OSRM», «Сохранить»
+  (`createRoute`), «В RIDE» (`setActiveRoute` → `/ride`), «Отмена»/сброс.
+- `lib/features/routes/route_create_screen.dart`: автолокация при открытии, «Старт от
+  меня» от реальной позиции (без `offsetPoint`), `fitAll`/`bounds` по точкам/треку,
+  кнопка «Найти меня», синяя точка только после реального фикса, сервисы через
+  провайдеры.
+- `lib/core/l10n/en_strings.dart`: +23 строки, всего 1173 записи.
+- Тесты: `test/map_services_test.dart` (5) — fail-soft `LocationService` без плагина,
+  `LocationResult`, фолбэк `RoutingService` на второй сервер, отказ всех серверов +
+  оценка по прямой, битый ответ; `test/widget_test.dart` (+4) — автолокация/тайлы OSM,
+  `permissionDeniedForever` → настройки → повтор, маршрут → сохранение → `TWIND RIDE`,
+  автолокация конструктора; `pumpTwind` получил `overrides`, добавлены фейки
+  `FakeLocationService` / `FakeRoutingService`. Итого 70 тестов.
+- Версия `0.1.0+6`: `pubspec.yaml`, `AppConfig.appVersion`, `installer/rideon.iss`
+  (AppBuild 6, VersionInfo 0.1.0.6), `installer/RideOnPhoneInstall.cs`,
+  `tools/build_installer.ps1`. Обновлены `CHECKLIST.md` (новые этапы «Карта»,
+  «Навигация по меню», «Общение и мессенджер», «Лента новостей», «Уведомления»),
+  `ROADMAP.md`, README, `releases/README.md`, `installer/README.md`,
+  `docs/RELEASE_NOTES.md`, `TODO.md`, `AGENTS.md`, `docs/ARCHITECTURE.md`.
+
+### Проверки
+
+| Проверка | Результат |
+| --- | --- |
+| `flutter analyze` | **No issues found!** |
+| `flutter test` | **70 тестов, все прошли** (`All tests passed!`) |
+| `missing.py` | `keys 1173 literals 1151 missing 0` |
+| Тайлы OSM | `tile.openstreetmap.org/10/618/327.png` — 200, image/png, 33 888 байт; `tile.openstreetmap.de/10/618/327.png` — 200, image/png, 32 985 байт |
+| OSRM | `router.project-osrm.org` — 200, `code=Ok`, 6,99 км / 13,7 мин, 337 точек; `routing.openstreetmap.de/routed-car` — 200, `code=Ok`, 337 точек (один транзиентный таймаут 20 с, затем 227/56 мс) |
+| `flutter build apk --release` (`0.1.0+6`) | успешно (со второй попытки после `gradlew --stop` + удаления `build\app`): `releases/twind-v0.1.0+6-release.apk` — 65 184 999 байт (62,2 МБ), SHA-256 `655be76958928874595622b3a92dc56cd72e3aaf1c0b72970e278d5a37098b3b` |
+| `aapt2` / `classes.dex` | `versionCode='6'`, `versionName='0.1.0'`, `app.rideon.mobile`, label `TWIND`, `launchable-activity app.rideon.mobile.MainActivity`; `Lapp/rideon/mobile/MainActivity;` в `classes.dex` |
+| Установщик | `releases/TWIND-Setup-0.1.0+6.exe` — 27 966 652 байт (26,7 МБ), SHA-256 `410370833adcf4286bc715c0e98596002f8f7e287585a30182066cb0a1e49371` |
+| Тихая установка/удаление | установка — код 0, встроенный `twind.apk` совпал по SHA-256 с релизным; `README.md` внутри — версии `+6`; удаление — код 0, каталог удалён |
+| Запуск на Android-устройстве | **не проверялся** (нет устройства/эмулятора в среде сборки); проверяет пользователь |
+
+### Замечания по среде (`0.1.0+6`)
+
+- `flutter build apk --release` в OneDrive-папке снова упал с
+  `java.nio.file.AccessDeniedException` на `mergeReleaseNativeLibs` — помогли
+  `android\gradlew.bat --stop` и удаление `build\app`, затем сборка прошла за 47 с.
+- `routing.openstreetmap.de` один раз не ответил за 20 с (таймаут), затем отвечал
+  штатно; в приложении таймаут 8 с, основной сервер идёт первым, поэтому пользователь
+  не блокируется.
+- В `flutter test` HTTP-запросы возвращают 400, GPS-плагин бросает
+  `MissingPluginException` — новые сервисы и экран карты обязаны (и теперь умеют)
+  мягко деградировать; в тестах сервисы подменяются через Riverpod-overrides.
+- `TileLayer` мутирует `tileProvider.headers` (`putIfAbsent('User-Agent', …)`) — нельзя
+  передавать `const`-map, иначе `Unsupported operation: Cannot modify unmodifiable map`
+  при сборке `RideMap`.
+- Тайлы OSM требуют `User-Agent` и умеренной нагрузки (OSM Tile Usage Policy);
+  встроенное предупреждение `flutter_map` об этом ожидаемо — для роста нужен свой
+  tile-сервер/офлайн-тайлы.
+
+---
+
 ## 24 декабря 2026 · Git, ROADMAP и CHECKLIST
 
 - **Git.** Репозиторий инициализирован (`git init`, ветка `main`), добавлен

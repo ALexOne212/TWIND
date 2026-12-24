@@ -21,32 +21,39 @@
 
 ## Пульс на 24.12.2026
 
-- **Версия:** `0.1.0+5` (`versionCode 5`, `app.rideon.mobile`, БД `rideon.db`).
-- **Статус:** стабильно; пользователь подтвердил на своём телефоне (24.12.2026):
-  «приложение стабильное, все функции работают». Регрессий после переделки формы
-  входа/регистрации не выявлено.
-- **Git:** репозиторий инициализирован (`git init`, ветка `main`), первый коммит —
-  `0.1.0+5` + `ROADMAP.md` + `CHECKLIST.md`, помечен тегом `v0.1.0+5`. Remote ещё не
-  создан (локальный репозиторий, 212 файлов, `.git` ≈ 9,7 МБ).
+- **Версия:** `0.1.0+6` (`versionCode 6`, `app.rideon.mobile`, БД `rideon.db`).
+- **Статус:** карта починена и собрана в `0.1.0+6`: тайлы OpenStreetMap (вместо
+  CARTO-заглушки «API KEY REQUIRED») с резервным зеркалом и тёмным стилем, автозапрос
+  геолокации при открытии карты с понятными статусами, синяя точка райдера, маршрут по
+  дорогам OSRM прямо на карте (сохранение и запуск в `TWIND RIDE`), исправленный
+  конструктор маршрутов. `flutter analyze` — чисто, `flutter test` — 70 тестов,
+  `missing.py` — `keys 1173 literals 1151 missing 0`.
+- **Git:** локальный репозиторий (`main`), релиз `0.1.0+6` закоммичен и помечен тегом
+  `v0.1.0+6` (предыдущий `v0.1.0+5` — коммит `0adfd92`). Remote ещё не создан.
   Бинарники `releases/*.apk` и `releases/*.exe` в git не входят (`.gitignore`) — они лежат
   в папке `releases/` рядом с `.sha256`.
-- **Где остановились:** закончен релиз `0.1.0+5` (форма входа/регистрации под клавиатуру),
-  зафиксирован git, заведены `ROADMAP.md` (этот файл) и `CHECKLIST.md`.
-- **Следующий шаг:** `P3-1` — согласовать приоритет: `P1-6…P1-8` (remote + CI + свой
-  keystore) или сразу `P2-1` (создать проект Supabase и применить миграции). По умолчанию
-  идём по порядку: **P1 → P2 → P3**.
+- **Где остановились:** закончен релиз `0.1.0+6` (карта), обновлены `CHECKLIST.md`
+  (новые этапы «Карта», «Навигация по меню», «Общение и мессенджер», «Лента новостей»,
+  «Уведомления»), `ROADMAP.md`, `docs/PROGRESS.md`, `docs/RELEASE_NOTES.md`, README и
+  релизные документы.
+- **Следующий шаг:** пользователь проверяет карту на телефоне в `0.1.0+6` (`C-10`);
+  затем — этап «Навигация по меню» (`N-1…N-6`), далее «Общение и мессенджер», «Лента
+  новостей», «Уведомления».
 - **Блокеры:** для P2 нужны проект Supabase и ключи; для стора — собственный keystore;
   для iOS-сборки — macOS runner/сертификат; в среде сборки нет Android-устройства/эмулятора
   (на реальном телефоне проверяет пользователь).
 
 ### Следующие шаги (ближайшие 5)
 
-1. `P1-6` Создать remote (GitHub/GitLab) и запушить `main`; заодно проверить `.gitignore`
-   Android-обвязки (`gradlew`/`gradle-wrapper.jar` сейчас исключены — см. `P1-10`).
-2. `P1-7` Прогнать GitHub Actions (`android.yml`, `ios.yml`) на реальном remote.
-3. `P1-8` Свой keystore и подписанный release APK/AAB.
-4. `P2-1` Проект Supabase + миграции `0001_init.sql`, `0002_admin.sql`.
-5. `P2-2` Подключить `supabase_flutter` (Auth), затем `P2-3` синхронизация.
+1. `C-10` Пользователь проверяет карту на телефоне: тайлы, разрешение геолокации, синяя
+   точка, маршрут по дорогам, «Сохранить» и «В RIDE». При замечаниях — сразу исправить.
+2. `N-1…N-2` Этап «Навигация по меню»: пройти все 10 вкладок и 38 маршрутов, единая
+   логика кнопки «Назад», убрать «тупики», добавить тесты навигации.
+3. `N-3…N-6` Связки с картой, доступность (360×640, SafeArea, ≥44 dp), автотесты.
+4. `M-1…M-5` / `F-1…F-4` / `U-1…U-4` — «Общение и мессенджер», «Лента новостей»,
+   «Уведомления» (локальная часть до подключения сервера).
+5. Параллельно `P1-6…P1-8` (remote, CI, keystore) и `P2-1` (Supabase) — когда будут
+   доступы/ключи.
 
 ---
 
@@ -59,9 +66,9 @@
 | Идентификатор | `applicationId`/`namespace`/`AppConfig.appId` = `app.rideon.mobile` (не менять без подтверждения) |
 | База данных | SQLite `rideon.db` (sqflite), документы `settings/app`, коллекции `AppState` |
 | Стек | Flutter 3.50.3 / Dart 3.14.3, Riverpod 3, GoRouter 18, `flutter_map` 8.4 + `latlong2`, `http`, `crypto`, geolocator, audioplayers, Inno Setup 6.7.3 (установщик Windows) |
-| Внешние сервисы | OSM/CARTO тайлы, Overpass (3 зеркала), OSRM, Nominatim — без ключей, запросы с устройства, `User-Agent: TWIND/0.1.0 (app.rideon.mobile)` |
+| Внешние сервисы | Тайлы OpenStreetMap (`tile.openstreetmap.org` + резерв `tile.openstreetmap.de`), Overpass (3 зеркала), OSRM (`router.project-osrm.org` + резерв `routing.openstreetmap.de/routed-car`), Nominatim — без ключей, запросы с устройства, `User-Agent: TWIND/0.1.0 (app.rideon.mobile)` |
 | Серверные сервисы | Supabase, LiveKit, push, облачный ИИ — **не подключены** (честный статус в UI); есть SQL-миграции и edge-черновик |
-| Языки | Русский по умолчанию + английский; `tr('...')` в `lib/core/l10n/l10n.dart`, словарь `lib/core/l10n/en_strings.dart` (1150 записей, `missing.py`: `missing 0`) |
+| Языки | Русский по умолчанию + английский; `tr('...')` в `lib/core/l10n/l10n.dart`, словарь `lib/core/l10n/en_strings.dart` (1173 записи, `missing.py`: `missing 0`) |
 | Дизайн | Тёмный деловой UI, плоские поверхности, только векторные иконки, без эмодзи и фото-обложек; токены в `lib/core/theme/` |
 | Гоночные принципы | Без демо-контента; без наград за скорость; геолокация приватна (согласие), дом маскируется; TWIND — не экстренная служба |
 
@@ -79,7 +86,7 @@ lib/
   state/                     — app_controller.dart (вся бизнес-логика), places_controller.dart
   features/                  — экраны по доменам (auth, onboarding, feed, map, places, routes, ride, ...)
   widgets/common.dart        — AppPage, InfoBanner, PrimaryButton, FieldLabel, TagPill, RideMap и др.
-test/                        — logic_test.dart, controller_test.dart, widget_test.dart (всего 61 тест)
+test/                        — logic_test.dart, controller_test.dart, map_services_test.dart, widget_test.dart (всего 70 тестов)
 admin/                       — веб-админка (статические HTML/CSS/JS, mock-E2E)
 supabase/                    — migrations/0001_init.sql, 0002_admin.sql, functions/trip-assistant (черновики)
 installer/                   — rideon.iss, RideOnPhoneInstall.cs (TWIND — установка на телефон)
@@ -103,6 +110,17 @@ docs/                        — ARCHITECTURE, DESIGN_SYSTEM, PROGRESS, RELEASE_
 - **`TagPill`** — `Flexible` + ellipsis; онбординг — `Expanded`/`Align` вместо `Spacer`.
 - **`RideMap`** — маркеры с явными размерами 64×64 и `Align`; OSRM-координаты `lng,lat;...`;
   Overpass `nwr[...](around:radius,lat,lng);out center 90;`.
+- **Карта (грабли `0.1.0+6`):** CARTO `basemaps.cartocdn.com` отдаёт HTTP 200 с заглушкой
+  «API KEY REQUIRED» (~2 КБ) — **не использовать**; тайлы —
+  `tile.openstreetmap.org/{z}/{x}/{y}.png`, `fallbackUrl` — `tile.openstreetmap.de`,
+  тёмный стиль — `ColorFiltered` только вокруг `TileLayer` (`kDarkMapFilter`), атрибуция
+  OSM обязательна. `TileLayer` мутирует `tileProvider.headers` — передавать изменяемую
+  map (не `const`). Камера: `focus`/`focusNonce`/`focusZoom`, `fitAll` по `bounds`;
+  не перецентрировать на каждое изменение `userPos`. Геолокация — через
+  `locationServiceProvider` (в тестах подменяется), маршрутизация — через
+  `routingServiceProvider`; без GPS-плагина/сети код обязан мягко деградировать.
+  OSM tile usage policy требует валидный `User-Agent` и умеренную нагрузку — при росте
+  аудитории нужен свой tile-сервер/офлайн-тайлы (`C-12`, `P2-10`).
 - **Тесты:** Ahem-шрифт (каждый символ — квадрат), вьюпорт 430×932 (physical 1290×2796,
   DPR 3.0); в `setUp` — `setL10nLanguage('ru')`; для клавиатуры —
   `tester.view.viewInsets = FakeViewPadding(bottom: 900)` и `resetViewInsets()` в конце.
@@ -141,7 +159,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_installer.ps1
 
 # Проверка словаря локализации
 $env:PYTHONIOENCODING="utf-8"
-python "$env:TEMP\opencode\twind_tools\missing.py"   # keys 1150 literals 1130 missing 0
+python "$env:TEMP\opencode\twind_tools\missing.py"   # keys 1173 literals 1151 missing 0
 ```
 
 Проверка APK: `C:\dev\sdk\android\build-tools\36.0.0\aapt2.exe dump badging <apk>` —
@@ -155,20 +173,23 @@ python "$env:TEMP\opencode\twind_tools\missing.py"   # keys 1150 literals 1130 m
 
 | Версия | APK | Размер | SHA-256 APK | Установщик | Размер | SHA-256 Setup |
 | --- | --- | --- | --- | --- | --- | --- |
-| `0.1.0+5` | `releases/twind-v0.1.0+5-release.apk` | 65 070 311 байт (62,1 МБ) | `15b46cea8828b1d4484bfc2231a98507e9675fd18b8b7b0efa6f65c253535613` | `releases/TWIND-Setup-0.1.0+5.exe` | 27 924 555 байт (26,6 МБ) | `ecc6f18cbcc7f6f4db3bf99e5a9d5369d2d1733a02bc8df86042abcaf17c3c35` |
+| `0.1.0+6` | `releases/twind-v0.1.0+6-release.apk` | 65 184 999 байт (62,2 МБ) | `655be76958928874595622b3a92dc56cd72e3aaf1c0b72970e278d5a37098b3b` | `releases/TWIND-Setup-0.1.0+6.exe` | 27 966 652 байт (26,7 МБ) | `410370833adcf4286bc715c0e98596002f8f7e287585a30182066cb0a1e49371` |
+| `0.1.0+5` (удалён из `releases/` 24.12.2026) | `releases/twind-v0.1.0+5-release.apk` | 65 070 311 байт (62,1 МБ) | `15b46cea8828b1d4484bfc2231a98507e9675fd18b8b7b0efa6f65c253535613` | `releases/TWIND-Setup-0.1.0+5.exe` | 27 924 555 байт (26,6 МБ) | `ecc6f18cbcc7f6f4db3bf99e5a9d5369d2d1733a02bc8df86042abcaf17c3c35` |
 
 - Контрольные суммы продублированы в `releases/*.sha256`. Бинарники исключены из git
   (`.gitignore`: `releases/*.apk`, `releases/*.exe`), контрольные суммы и README — в git.
-- Установщик `+5` проверен тихой установкой/удалением: код 0, встроенный `twind.apk`
-  совпал по SHA-256 с релизным. Внутри установщика — актуальные `README.md` и
-  `installer/README.md` (пересобран после обновления README).
+- Установщик `+6` проверен тихой установкой/удалением: код 0, встроенный `twind.apk`
+  совпал по SHA-256 с релизным; внутри установщика — актуальный `releases/README.md`
+  (обновлён до сборки установщика).
 - История: `+1` — не запускался (неверный пакет `MainActivity`), `+2` — исправлено;
   `+3` — переименование в TWIND, упрощение UI, 10 вкладок; `+4` — удаление демо-контента,
   локализация RU/EN, реальная карта/места/поиск/маршрутизация (59 тестов); `+5` — переделана
-  форма входа/регистрации под клавиатуру, 61 тест, подтверждено пользователем на телефоне.
+  форма входа/регистрации под клавиатуру, 61 тест, подтверждено пользователем на телефоне;
+  `+6` — починена карта (тайлы OSM вместо CARTO-заглушки, автогеолокация, маршрут на
+  карте, OSRM-резерв), 70 тестов, ждёт проверки пользователем на телефоне.
 - Подробности каждого релиза — `docs/RELEASE_NOTES.md`, `docs/PROGRESS.md`.
-- Версия `0.1.0+5` прописана в: `pubspec.yaml`, `lib/core/config/app_config.dart`,
-  `installer/rideon.iss` (AppBuild 5, VersionInfo 0.1.0.5), `installer/RideOnPhoneInstall.cs`,
+- Версия `0.1.0+6` прописана в: `pubspec.yaml`, `lib/core/config/app_config.dart`,
+  `installer/rideon.iss` (AppBuild 6, VersionInfo 0.1.0.6), `installer/RideOnPhoneInstall.cs`,
   `tools/build_installer.ps1`.
 
 ---
@@ -181,14 +202,24 @@ python "$env:TEMP\opencode\twind_tools\missing.py"   # keys 1150 literals 1130 m
 
 Windows 11, Flutter/JDK/Android SDK/Inno Setup установлены, собирается APK.
 
-### Этап 1 — Рабочий продукт MVP (выполнено, `0.1.0+4` и `0.1.0+5`)
+### Этап 1 — Рабочий продукт MVP (выполнено, `0.1.0+4`…`0.1.0+6`)
 
 Чистый старт без демо-контента, локальный аккаунт, 10 вкладок, лента, реальная карта
-(`flutter_map` + OSM/CARTO), POI Overpass, поиск Nominatim, маршруты OSRM, GPS-запись
-`TWIND RIDE`, гараж, квесты, клубы/чаты/голосовые комнаты (честный статус LiveKit),
-музыка, помощь, уведомления, приватность, помощник поездок, RU/EN, админка и серверный
-черновик Supabase, CI-черновики, 61 тест. Релизы `+4` и `+5` собраны и лежат в `releases/`.
-Пользователь подтвердил стабильную работу `+5` на телефоне.
+(`flutter_map` + OpenStreetMap, в `+6` исправлены тайлы/геолокация/маршрут на карте),
+POI Overpass, поиск Nominatim, маршруты OSRM (два сервера), GPS-запись `TWIND RIDE`,
+гараж, квесты, клубы/чаты/голосовые комнаты (честный статус LiveKit), музыка, помощь,
+уведомления, приватность, помощник поездок, RU/EN, админка и серверный черновик
+Supabase, CI-черновики, 70 тестов. Релиз `+6` собран и лежит в `releases/`.
+Пользователь подтвердил стабильную работу `+5` на телефоне; `+6` ждёт проверки.
+
+### Приоритетные этапы продукта (после MVP)
+
+По решению пользователя (24.12.2026) продукт развивается по этапам:
+**«Карта» → «Навигация по меню» → «Общение и мессенджер» → «Лента новостей» →
+«Уведомления»** (детальные пункты `C-*`, `N-*`, `M-*`, `F-*`, `U-*` — в
+[`CHECKLIST.md`](CHECKLIST.md)). Этап «Карта» выполнен в `0.1.0+6` (кроме проверки на
+телефоне `C-10` и серверного пересечения райдеров `C-11`); текущий фокус — проверка
+карты и переход к «Навигации по меню».
 
 ### Этап 2 — Серверные сервисы (следующий крупный этап, `P2-*`)
 
@@ -219,6 +250,46 @@ Remote-репозиторий и проверка CI, собственный key
 - **Git:** ...
 - **Где остановились / дальше:** ...
 ```
+
+### 24.12.2026 · Релиз 0.1.0+6: починена карта (тайлы, геолокация, маршруты)
+
+- **Причина:** CARTO-тайлы (`basemaps.cartocdn.com`) отдают HTTP 200 с картинкой-заглушкой
+  «API KEY REQUIRED» (~2 КБ); карта не запрашивала геолокацию при открытии (только по
+  кнопке), открывалась на Москве по умолчанию; на главной карте не было построения
+  маршрута; `RideMap` масштабировал зум через `minZoom` и дёргал камеру.
+- **Сделано:** `lib/widgets/ride_map.dart` — тайлы `tile.openstreetmap.org` + `fallbackUrl`
+  `tile.openstreetmap.de`, тёмный `ColorFilter.matrix` только на `TileLayer`, атрибуция
+  «© OpenStreetMap contributors» с `attributionInsets`, `focus`/`focusNonce`/`focusZoom`,
+  `fitAll` по `bounds`, без лишних перецентровок; фикс изменяемого `headers`.
+  `lib/core/services/location_service.dart` — `locate()` со статусами (`serviceDisabled`,
+  `permissionDenied`, `permissionDeniedForever`, `timeout`, `unavailable`), запрос
+  разрешения, high→medium→lastKnown (≤30 мин), провайдер `locationServiceProvider`.
+  `lib/core/services/routing_service.dart` — резервный сервер
+  `routing.openstreetmap.de/routed-car`, таймауты, отбраковка битых ответов, `RouteResult`
+  с признаком `onRoads`, `estimate` по прямой, `routingServiceProvider`.
+  `lib/features/map/map_screen.dart` — автолокация при открытии, карточка ошибки с
+  «Настройки»/«Повторить» и повтором при возврате из настроек, фокус и синяя точка
+  только после реального GPS-фикса (на Москве по умолчанию не рисуется),
+  планировщик маршрута на карте: «Маршрут» → «Старт от меня» / тап / поиск → OSRM →
+  линия, км/мин, бейдж «По дорогам / По прямой», «Повторить по дорогам OSRM»,
+  «Сохранить» (`createRoute`), «В RIDE» (`setActiveRoute` → `/ride`), сброс.
+  `lib/features/routes/route_create_screen.dart` — автолокация, «Старт от меня» от
+  реальной позиции (убран сдвиг), фит карты по точкам/треку, кнопка «Найти меня»,
+  синяя точка только после реального фикса.
+  `en_strings.dart` — +23 строки (1173 записи, `missing 0`).
+- **Проверено:** `flutter analyze` — No issues found; `flutter test` — 70 тестов
+  (новые: `test/map_services_test.dart` — 5, 4 виджет-теста карты в `widget_test.dart`);
+  `missing.py` — `keys 1173 literals 1151 missing 0`; живые запросы: тайлы OSM 200
+  (33 888 / 32 985 байт, image/png), OSRM основной и резервный 200 (`code=Ok`, 337 точек).
+  APK `+6` — 65 184 999 байт, SHA-256 `655be769…8b3b` (пересобран после фикса «синяя
+  точка только после реального GPS-фикса»), `aapt2`: `versionCode 6`,
+  `app.rideon.mobile`, `TWIND`, `MainActivity`, класс в `classes.dex`; установщик `+6` —
+  27 966 652 байт, SHA-256 `41037083…9371`; тихая установка/удаление — код 0, встроенный
+  `twind.apk` совпал по SHA-256; файлы `+5` удалены.
+- **Git:** коммит релиза `+6`, тег `v0.1.0+6`. Remote не создан.
+- **Где остановились / дальше:** пользователь проверяет карту на телефоне (`C-10`);
+  далее — этап «Навигация по меню» (`N-1…N-6`), затем «Общение и мессенджер», «Лента
+  новостей», «Уведомления».
 
 ### 24.12.2026 · Git, ROADMAP и CHECKLIST
 
@@ -287,8 +358,12 @@ Remote-репозиторий и проверка CI, собственный key
 - **Нет устройства в среде разработки:** проверка UI на реальном Android — через
   пользователя; тесты используют вьюпорт 430×932 и эмуляцию клавиатуры.
 - **Публичные сервисы:** Overpass/OSRM/Nominatim имеют лимиты и могут быть недоступны
-  (`overpass-api.de` — 502, `maps.mail.ru` — таймаут); UI показывает ошибку/повтор или
-  маршрут «по прямой».
+  (`overpass-api.de` — 502, `maps.mail.ru` — таймаут, `routing.openstreetmap.de` иногда
+  отвечает дольше 8 с); UI показывает ошибку/повтор или маршрут «по прямой».
+- **Тайлы OpenStreetMap:** `tile.openstreetmap.org` — бесплатный публичный сервер по
+  OSM Tile Usage Policy (нужен валидный `User-Agent`, умеренная нагрузка, без массовой
+  загрузки); CARTO-тайлы больше не используются — отдают заглушку «API KEY REQUIRED».
+  Для роста аудитории нужен свой tile-сервер/офлайн-тайлы (`C-12`, `P2-10`).
 - **Серверные сервисы не подключены:** Supabase, LiveKit, push, облачный ИИ — UI честно
   пишет «не подключено»; админка проверена только на mock-Supabase.
 - **OneDrive-папка:** сборка APK может падать на удалении `build\app` (лечится
@@ -308,7 +383,7 @@ Remote-репозиторий и проверка CI, собственный key
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — архитектура, данные, серверный черновик.
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — цвета, шрифты, компоненты.
 - [`docs/PROGRESS.md`](docs/PROGRESS.md) — подробный дневник изменений и проверок.
-- [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — заметки к релизу `0.1.0+5`.
+- [`docs/RELEASE_NOTES.md`](docs/RELEASE_NOTES.md) — заметки к релизу `0.1.0+6`.
 - [`releases/README.md`](releases/README.md) — артефакты, контрольные суммы, установка.
 - [`installer/README.md`](installer/README.md) — Windows-установщик: как работает и как собрать.
 - [`admin/README.md`](admin/README.md) — веб-админка: подключение Supabase, роли, проверки.

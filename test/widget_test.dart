@@ -1,9 +1,13 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rideon/app.dart';
 import 'package:rideon/core/l10n/l10n.dart';
 import 'package:rideon/core/router/app_router.dart';
+import 'package:rideon/core/services/location_service.dart';
+import 'package:rideon/core/services/routing_service.dart';
 import 'package:rideon/data/defaults.dart';
 import 'package:rideon/data/models.dart';
 import 'package:rideon/data/repository.dart';
@@ -46,6 +50,7 @@ import 'package:rideon/features/trips/trip_detail_screen.dart';
 import 'package:rideon/features/voice/voice_room_screen.dart';
 import 'package:rideon/features/voice/voice_rooms_screen.dart';
 import 'package:rideon/state/app_controller.dart';
+import 'package:rideon/widgets/ride_map.dart';
 
 /// A phone-sized viewport (430 x 932 logical pixels).
 void usePhoneViewport(WidgetTester tester) {
@@ -118,13 +123,17 @@ Future<void> scrollTo(
   await tester.pump();
 }
 
-Future<TestHarness> pumpTwind(WidgetTester tester, {AppState? initial}) async {
+Future<TestHarness> pumpTwind(
+  WidgetTester tester, {
+  AppState? initial,
+  List<Override> overrides = const [],
+}) async {
   usePhoneViewport(tester);
   final initialValue = initial ?? buildInitialState();
   final repo = AppRepository(MemoryStorage());
   final ctrl = AppController(repo, initialValue);
   final container = ProviderContainer(
-    overrides: [appControllerProvider.overrideWith(() => ctrl)],
+    overrides: [appControllerProvider.overrideWith(() => ctrl), ...overrides],
   );
   addTearDown(container.dispose);
   await tester.pumpWidget(
@@ -132,6 +141,52 @@ Future<TestHarness> pumpTwind(WidgetTester tester, {AppState? initial}) async {
   );
   await settle(tester);
   return TestHarness(container, ctrl);
+}
+
+/// Scripted location for map tests (no GPS plugin in the test sandbox).
+class FakeLocationService extends LocationService {
+  FakeLocationService(this.result);
+
+  LocationResult result;
+  int locateCalls = 0;
+  int locationSettingsOpened = 0;
+  int appSettingsOpened = 0;
+
+  @override
+  Future<LocationResult> locate({
+    Duration timeLimit = const Duration(seconds: 8),
+  }) async {
+    locateCalls++;
+    return result;
+  }
+
+  @override
+  Future<bool> openLocationSettings() async {
+    locationSettingsOpened++;
+    return true;
+  }
+
+  @override
+  Future<bool> openAppSettings() async {
+    appSettingsOpened++;
+    return true;
+  }
+}
+
+/// Scripted router for map tests (no OSRM network in the test sandbox).
+class FakeRoutingService extends RoutingService {
+  FakeRoutingService(this.result);
+
+  RouteResult? result;
+  int calls = 0;
+  List<GeoPoint>? lastWaypoints;
+
+  @override
+  Future<RouteResult?> route(List<GeoPoint> waypoints) async {
+    calls++;
+    lastWaypoints = waypoints;
+    return result;
+  }
 }
 
 void main() {
@@ -476,5 +531,161 @@ void main() {
     expect(h.state.settings.language, 'ru');
     expect(find.text('Настройки'), findsOneWidget);
     expect(find.text('Русский'), findsOneWidget);
+  });
+
+  testWidgets('map: auto-locates, centres on the rider and uses keyless OSM', (
+    tester,
+  ) async {
+    final fix = GeoPoint(59.9343, 30.3351);
+    final loc = FakeLocationService(LocationResult.ok(fix));
+    final h = await pumpTwind(
+      tester,
+      initial: onboardedState(),
+      overrides: [locationServiceProvider.overrideWithValue(loc)],
+    );
+    h.router.go('/map');
+    await settle(tester);
+
+    // The map asks for the position by itself, without pressing the button.
+    expect(loc.locateCalls, greaterThanOrEqualTo(1));
+    expect(h.state.me.pos.lat, closeTo(fix.lat, 1e-6));
+    expect(h.state.me.pos.lng, closeTo(fix.lng, 1e-6));
+
+    final map = tester.widget<RideMap>(find.byType(RideMap));
+    expect(map.userPos?.lat, closeTo(fix.lat, 1e-6));
+    expect(map.userPos?.lng, closeTo(fix.lng, 1e-6));
+    expect(map.focus?.lat, closeTo(fix.lat, 1e-6));
+
+    final tile = tester.widget<TileLayer>(find.byType(TileLayer));
+    expect(tile.urlTemplate, kOsmTileUrl);
+    expect(tile.fallbackUrl, kOsmFallbackTileUrl);
+    expect(tile.urlTemplate, isNot(contains('cartocdn')));
+    expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.byType(TileLayer),
+        matching: find.byType(ColorFiltered),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('map: explains a blocked location and retries after settings', (
+    tester,
+  ) async {
+    final loc = FakeLocationService(
+      const LocationResult.failed(LocationFailure.permissionDeniedForever),
+    );
+    final h = await pumpTwind(
+      tester,
+      initial: onboardedState(),
+      overrides: [locationServiceProvider.overrideWithValue(loc)],
+    );
+    h.router.go('/map');
+    await settle(tester);
+
+    expect(
+      find.text(
+        'Доступ к геолокации запрещён. Включите его в настройках приложения.',
+      ),
+      findsOneWidget,
+    );
+    // Without a real fix the blue dot is not drawn on the default city.
+    expect(tester.widget<RideMap>(find.byType(RideMap)).userPos, isNull);
+    await tester.tap(find.text('Настройки'));
+    await settle(tester);
+    expect(loc.appSettingsOpened, 1);
+
+    final fresh = GeoPoint(55.7963, 49.1064);
+    loc.result = LocationResult.ok(fresh);
+    await tester.tap(find.text('Повторить'));
+    await settle(tester);
+
+    expect(h.state.me.pos.lat, closeTo(fresh.lat, 1e-6));
+    expect(
+      tester.widget<RideMap>(find.byType(RideMap)).userPos?.lat,
+      closeTo(fresh.lat, 1e-6),
+    );
+    expect(
+      find.text(
+        'Доступ к геолокации запрещён. Включите его в настройках приложения.',
+      ),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('map: builds a road route, saves it and opens it in RIDE', (
+    tester,
+  ) async {
+    final me = GeoPoint(55.7512, 37.6184);
+    final loc = FakeLocationService(LocationResult.ok(me));
+    final end = GeoPoint(55.7760, 37.6670);
+    final router = FakeRoutingService(
+      RouteResult(
+        points: [me, const GeoPoint(55.7600, 37.6400), end],
+        distanceKm: 12.4,
+        durationMin: 24,
+        onRoads: true,
+      ),
+    );
+    final h = await pumpTwind(
+      tester,
+      initial: onboardedState(),
+      overrides: [
+        locationServiceProvider.overrideWithValue(loc),
+        routingServiceProvider.overrideWithValue(router),
+      ],
+    );
+    h.router.go('/map');
+    await settle(tester);
+
+    // Enter route mode, start from the real position, tap the map for finish.
+    await tester.tap(find.text('Маршрут'));
+    await settle(tester);
+    expect(find.text('Старт от меня'), findsOneWidget);
+    await tester.tap(find.text('Старт от меня'));
+    await settle(tester);
+    await tester.tapAt(const Offset(215, 470));
+    await settle(tester);
+
+    expect(router.calls, 1);
+    expect(router.lastWaypoints?.length, 2);
+    expect(router.lastWaypoints!.first.lat, closeTo(me.lat, 1e-6));
+    expect(router.lastWaypoints!.first.lng, closeTo(me.lng, 1e-6));
+    expect(find.text('По дорогам OSRM'), findsOneWidget);
+    expect(find.textContaining('км'), findsWidgets);
+    expect(find.text('В RIDE'), findsOneWidget);
+
+    await tester.tap(find.text('В RIDE'));
+    await settle(tester);
+
+    expect(h.state.routes.where((r) => r.isMine && r.saved), isNotEmpty);
+    final created = h.state.routes.firstWhere((r) => r.isMine);
+    expect(h.state.activeRouteId, created.id);
+    expect(find.byType(RideModeScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('route builder: locates the rider and does not shift the start', (
+    tester,
+  ) async {
+    final fix = GeoPoint(56.8389, 60.6057);
+    final loc = FakeLocationService(LocationResult.ok(fix));
+    final h = await pumpTwind(
+      tester,
+      initial: onboardedState(),
+      overrides: [locationServiceProvider.overrideWithValue(loc)],
+    );
+    h.router.go('/routes/create');
+    await settle(tester);
+
+    expect(find.byType(RouteCreateScreen), findsOneWidget);
+    expect(loc.locateCalls, greaterThanOrEqualTo(1));
+    expect(h.state.me.pos.lat, closeTo(fix.lat, 1e-6));
+    expect(h.state.me.pos.lng, closeTo(fix.lng, 1e-6));
+    expect(find.text('Старт от меня'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

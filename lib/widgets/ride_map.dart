@@ -4,9 +4,68 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' as ll;
 
+import '../core/services/places_service.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/geo.dart';
 import '../data/models.dart';
+
+/// Keyless OpenStreetMap tile source used by [RideMap]. The CARTO basemap
+/// started answering with "API KEY REQUIRED" placeholder tiles, so the map
+/// uses the community OSM servers directly.
+const String kOsmTileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+/// Second keyless OSM style, tried automatically when the primary fails.
+const String kOsmFallbackTileUrl =
+    'https://tile.openstreetmap.de/{z}/{x}/{y}.png';
+
+/// Inverts and hue-rotates the light OSM tiles into a dark basemap that
+/// matches the TWIND theme. Applied to the tile layer only, never to markers.
+const ColorFilter kDarkMapFilter = ColorFilter.matrix(<double>[
+  0.574,
+  -1.43,
+  -0.144,
+  0,
+  255,
+  -0.426,
+  -0.43,
+  -0.144,
+  0,
+  255,
+  -0.426,
+  -1.43,
+  0.856,
+  0,
+  255,
+  0,
+  0,
+  0,
+  1,
+  0,
+]);
+
+/// Identity colour filter (used when [RideMap.darkTiles] is false).
+const ColorFilter _kNoMapFilter = ColorFilter.matrix(<double>[
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+  0,
+  0,
+  0,
+  0,
+  1,
+  0,
+]);
 
 /// Coordinate bounds shown by [RideMap]. The default covers the map centre
 /// stored in [kCityCenter].
@@ -42,6 +101,17 @@ class GeoBounds {
   final double maxLat;
   final double minLng;
   final double maxLng;
+
+  @override
+  bool operator ==(Object other) =>
+      other is GeoBounds &&
+      other.minLat == minLat &&
+      other.maxLat == maxLat &&
+      other.minLng == minLng &&
+      other.maxLng == maxLng;
+
+  @override
+  int get hashCode => Object.hash(minLat, maxLat, minLng, maxLng);
 }
 
 class RideMarker {
@@ -104,10 +174,11 @@ Alignment _markerAlignment(Offset anchor) {
   return Alignment(anchor.dx * 2, anchor.dy * 2);
 }
 
-/// Interactive map backed by real OpenStreetMap tiles (CARTO dark basemap).
-/// Markers, polylines and the user dot are rendered as vector overlays, so
-/// every layer stays crisp at any zoom level. Tiles require network access;
-/// when offline the last cached tiles and all overlays remain visible.
+/// Interactive map backed by real OpenStreetMap tiles (keyless OSM servers,
+/// dark-styled to match the app). Markers, polylines and the user dot are
+/// rendered as vector overlays, so every layer stays crisp at any zoom level.
+/// Tiles require network access; when offline the last cached tiles and all
+/// overlays remain visible.
 class RideMap extends StatefulWidget {
   const RideMap({
     super.key,
@@ -115,28 +186,49 @@ class RideMap extends StatefulWidget {
     this.polylines = const [],
     this.userPos,
     this.focus,
+    this.focusNonce = 0,
+    this.focusZoom = 15,
     this.bounds,
     this.fitAll = false,
-    this.minZoom = 0.9,
+    this.fitPadding = const EdgeInsets.all(24),
+    this.minZoom = 2,
+    this.maxZoom = 19,
     this.onTapGeo,
     this.showLabels = true,
     this.backgroundColor,
     this.borderRadius = 0,
     this.interactive = true,
+    this.darkTiles = true,
+    this.attributionInsets = const EdgeInsets.only(right: 6, bottom: 4),
   });
 
   final List<RideMarker> markers;
   final List<RidePolyline> polylines;
   final GeoPoint? userPos;
+
+  /// Explicit camera target. When it changes (or [focusNonce] is bumped) the
+  /// camera moves to this point at [focusZoom].
   final GeoPoint? focus;
+
+  /// Bump to re-centre on the same [focus] point (e.g. pressing "locate" again).
+  final int focusNonce;
+  final double focusZoom;
+
+  /// Bounds used when [fitAll] is true.
   final GeoBounds? bounds;
   final bool fitAll;
+
+  /// Padding kept free around the fitted bounds (for overlays/controls).
+  final EdgeInsets fitPadding;
   final double minZoom;
+  final double maxZoom;
   final ValueChanged<GeoPoint>? onTapGeo;
   final bool showLabels;
   final Color? backgroundColor;
   final double borderRadius;
   final bool interactive;
+  final bool darkTiles;
+  final EdgeInsets attributionInsets;
 
   @override
   State<RideMap> createState() => _RideMapState();
@@ -144,26 +236,40 @@ class RideMap extends StatefulWidget {
 
 class _RideMapState extends State<RideMap> {
   final MapController _map = MapController();
+
+  /// One tile provider for the lifetime of this widget; the TileLayer
+  /// disposes it together with itself.
+  // A mutable map: TileLayer adds its User-Agent header in place.
+  late final TileProvider _tileProvider = NetworkTileProvider(
+    headers: {'User-Agent': PlacesService.userAgent},
+  );
+
   bool _ready = false;
   bool _pendingFit = false;
+  int _viewRetries = 0;
 
   GeoBounds get _bounds => widget.bounds ?? GeoBounds.city();
 
   @override
   void didUpdateWidget(covariant RideMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.bounds != widget.bounds ||
-        oldWidget.fitAll != widget.fitAll ||
+    final boundsChanged =
+        oldWidget.bounds != widget.bounds || oldWidget.fitAll != widget.fitAll;
+    final focusChanged =
         oldWidget.focus != widget.focus ||
-        oldWidget.userPos != widget.userPos ||
-        oldWidget.minZoom != widget.minZoom) {
-      if (_ready) {
-        _pendingFit = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && _ready && _pendingFit) _applyView();
-        });
-      }
+        oldWidget.focusNonce != widget.focusNonce;
+    final gotUserPos = oldWidget.userPos == null && widget.userPos != null;
+    if (boundsChanged || focusChanged || gotUserPos) {
+      _scheduleApplyView();
     }
+  }
+
+  void _scheduleApplyView() {
+    if (!_ready) return;
+    _pendingFit = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _ready && _pendingFit) _applyView();
+    });
   }
 
   void _onMapReady() {
@@ -171,7 +277,10 @@ class _RideMapState extends State<RideMap> {
     _applyView();
   }
 
-  /// Centres the camera on [RideMap.focus] or fits [RideMap.bounds].
+  double get _zoom =>
+      widget.focusZoom.clamp(widget.minZoom, widget.maxZoom).toDouble();
+
+  /// Centres the camera on [RideMap.focus]/[RideMap.userPos] or fits bounds.
   void _applyView() {
     _pendingFit = false;
     if (!_ready) return;
@@ -181,7 +290,7 @@ class _RideMapState extends State<RideMap> {
         final spanLat = (b.maxLat - b.minLat).abs();
         final spanLng = (b.maxLng - b.minLng).abs();
         if (spanLat < 1e-5 && spanLng < 1e-5) {
-          _map.move(ll.LatLng(b.minLat, b.minLng), 13.5);
+          _map.move(ll.LatLng(b.minLat, b.minLng), _zoom);
         } else {
           _map.fitCamera(
             CameraFit.bounds(
@@ -189,17 +298,21 @@ class _RideMapState extends State<RideMap> {
                 ll.LatLng(b.minLat, b.minLng),
                 ll.LatLng(b.maxLat, b.maxLng),
               ),
-              padding: const EdgeInsets.all(18),
+              padding: widget.fitPadding,
               maxZoom: 15.5,
             ),
           );
         }
       } else {
         final focus = widget.focus ?? widget.userPos ?? kCityCenter;
-        _map.move(_toLatLng(focus), 13.5 * widget.minZoom.clamp(0.6, 1.8));
+        _map.move(_toLatLng(focus), _zoom);
       }
+      _viewRetries = 0;
     } catch (_) {
-      // The map may still be settling during layout; the next frame retries.
+      // The map may still be settling during layout; retry on the next frame
+      // a few times, then give up instead of looping forever.
+      if (_viewRetries >= 6) return;
+      _viewRetries++;
       _pendingFit = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _ready && _pendingFit) _applyView();
@@ -287,48 +400,54 @@ class _RideMapState extends State<RideMap> {
               mapController: _map,
               options: MapOptions(
                 initialCenter: initial,
-                initialZoom: widget.fitAll ? 11.2 : 13.5,
-                minZoom: 2,
-                maxZoom: 19,
+                initialZoom: widget.fitAll ? 11.2 : _zoom,
+                minZoom: widget.minZoom,
+                maxZoom: widget.maxZoom,
                 backgroundColor: AppColors.bg,
                 onMapReady: _onMapReady,
                 interactionOptions: InteractionOptions(
-                  flags: widget.interactive ? InteractiveFlag.all : InteractiveFlag.none,
+                  flags: widget.interactive
+                      ? InteractiveFlag.all
+                      : InteractiveFlag.none,
                 ),
                 onTap: widget.onTapGeo == null
                     ? null
                     : (tapPosition, point) => widget.onTapGeo!(
-                          GeoPoint(point.latitude, point.longitude),
-                        ),
+                        GeoPoint(point.latitude, point.longitude),
+                      ),
               ),
               children: [
-                TileLayer(
-                  urlTemplate:
-                      'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
-                  subdomains: const ['a', 'b', 'c', 'd'],
-                  userAgentPackageName: 'app.rideon.mobile',
-                  maxZoom: 19,
+                ColorFiltered(
+                  colorFilter: widget.darkTiles
+                      ? kDarkMapFilter
+                      : _kNoMapFilter,
+                  child: TileLayer(
+                    urlTemplate: kOsmTileUrl,
+                    fallbackUrl: kOsmFallbackTileUrl,
+                    userAgentPackageName: 'app.rideon.mobile',
+                    tileProvider: _tileProvider,
+                    maxZoom: widget.maxZoom,
+                  ),
                 ),
-                if (polylines.isNotEmpty)
-                  PolylineLayer(polylines: polylines),
+                if (polylines.isNotEmpty) PolylineLayer(polylines: polylines),
                 if (markers.isNotEmpty) MarkerLayer(markers: markers),
               ],
             ),
           ),
-          // Required attribution for OpenStreetMap data and CARTO tiles.
+          // Required attribution for OpenStreetMap data and tiles.
           Positioned(
-            right: 6,
-            bottom: 4,
+            right: widget.attributionInsets.right,
+            bottom: widget.attributionInsets.bottom,
             child: IgnorePointer(
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.5),
+                  color: Colors.black.withValues(alpha: 0.55),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   child: Text(
-                    '© OpenStreetMap · CARTO',
+                    '© OpenStreetMap contributors',
                     style: TextStyle(
                       fontFamily: 'Manrope',
                       fontSize: 9.5,
@@ -393,7 +512,8 @@ class _UserDotState extends State<_UserDot>
                 height: 22 + 22 * t,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFF5AB8FF).withValues(alpha: 0.28 * (1 - t)),
+                  color: const Color(0xFF5AB8FF)
+                      .withValues(alpha: 0.28 * (1 - t)),
                 ),
               ),
               Container(

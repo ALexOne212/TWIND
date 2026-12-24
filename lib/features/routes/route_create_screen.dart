@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/services/location_service.dart';
 import '../../core/services/routing_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
@@ -13,6 +14,7 @@ import '../../widgets/kit.dart';
 import '../../widgets/ride_map.dart';
 
 import '../../core/l10n/l10n.dart';
+
 const _difficulties = <String>['easy', 'medium', 'hard'];
 List<String> get _tagSuggestions => <String>[
   tr('Панорамы'),
@@ -23,8 +25,9 @@ List<String> get _tagSuggestions => <String>[
   tr('Серпантин'),
 ];
 
-/// Route builder: tap points on the offline city map, get distance and time,
-/// then save a personal route. Everything is stored locally.
+/// Route builder: tap points on the map, get distance and time (OSRM roads
+/// with a straight-line fallback), then save a personal route. Everything is
+/// stored locally.
 class RouteCreateScreen extends ConsumerStatefulWidget {
   const RouteCreateScreen({super.key});
 
@@ -39,17 +42,75 @@ class _RouteCreateScreenState extends ConsumerState<RouteCreateScreen> {
   final Set<String> _tags = {};
   String _difficulty = 'medium';
   int _coverIndex = 6;
-  final RoutingService _routing = const RoutingService();
   List<GeoPoint>? _roadPoints;
   double? _roadKm;
   int? _roadMin;
   bool _routingBusy = false;
+  bool _locatingMe = false;
+  bool _meLocated = false;
+  GeoPoint? _focusPos;
+  int _focusNonce = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _locateMe(silent: true);
+    });
+  }
 
   @override
   void dispose() {
     _title.dispose();
     _description.dispose();
     super.dispose();
+  }
+
+  /// Requests the device position (asking for permission when needed) and
+  /// centres the builder map on the rider.
+  Future<void> _locateMe({bool silent = false}) async {
+    if (_locatingMe) return;
+    _locatingMe = true;
+    final res = await ref.read(locationServiceProvider).locate();
+    if (!mounted) return;
+    _locatingMe = false;
+    final pos = res.pos;
+    if (pos == null) {
+      if (!silent) {
+        showSnack(
+          context,
+          tr(
+            'Не удалось определить вашу позицию. Поставьте точки нажатием на карту.',
+          ),
+        );
+      }
+      return;
+    }
+    ref.read(appControllerProvider.notifier).setMyPosition(pos);
+    setState(() {
+      _meLocated = true;
+      _focusPos = pos;
+      _focusNonce++;
+    });
+  }
+
+  /// Adds the rider's real position as the route start (never a shifted
+  /// point). Falls back to a previously saved real position if the GPS is
+  /// silent; the default city centre is never used as "my position".
+  Future<void> _addMeAsPoint() async {
+    if (!_meLocated) {
+      await _locateMe();
+      if (!mounted) return;
+      if (!_meLocated) {
+        final saved = ref.read(appControllerProvider).me.pos;
+        if (saved != kCityCenter) {
+          _meLocated = true;
+        } else {
+          return;
+        }
+      }
+    }
+    _addPoint(ref.read(appControllerProvider).me.pos);
   }
 
   void _resetRoad() {
@@ -85,7 +146,7 @@ class _RouteCreateScreenState extends ConsumerState<RouteCreateScreen> {
     if (_points.length < 2 || _routingBusy) return _roadPoints != null;
     final snapshot = List<GeoPoint>.from(_points);
     setState(() => _routingBusy = true);
-    final res = await _routing.route(snapshot);
+    final res = await ref.read(routingServiceProvider).route(snapshot);
     if (!mounted) return false;
     setState(() {
       _routingBusy = false;
@@ -170,20 +231,6 @@ class _RouteCreateScreenState extends ConsumerState<RouteCreateScreen> {
             selected: true,
           ),
         ),
-      RideMarker(
-        id: 'me',
-        position: state.me.pos,
-        anchor: const Offset(-0.5, -0.5),
-        child: Container(
-          width: 16,
-          height: 16,
-          decoration: BoxDecoration(
-            color: AppColors.info,
-            shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2),
-          ),
-        ),
-      ),
     ];
 
     return AppPage(
@@ -191,20 +238,25 @@ class _RouteCreateScreenState extends ConsumerState<RouteCreateScreen> {
       subtitle: tr('Нажимайте на карту, чтобы ставить точки'),
       actions: [
         RoundIconButton(
+          icon: Icons.my_location_rounded,
+          onTap: _locateMe,
+          color: _meLocated ? AppColors.green : AppColors.text,
+        ),
+        RoundIconButton(
           icon: Icons.undo_rounded,
           onTap: _points.isEmpty ? null : _undo,
           color: _points.isEmpty ? AppColors.textFaint : AppColors.text,
         ),
-          RoundIconButton(
-            icon: Icons.delete_sweep_outlined,
-            onTap: _points.isEmpty
-                ? null
-                : () => setState(() {
-                    _points.clear();
-                    _resetRoad();
-                  }),
-            color: _points.isEmpty ? AppColors.textFaint : AppColors.danger,
-          ),
+        RoundIconButton(
+          icon: Icons.delete_sweep_outlined,
+          onTap: _points.isEmpty
+              ? null
+              : () => setState(() {
+                  _points.clear();
+                  _resetRoad();
+                }),
+          color: _points.isEmpty ? AppColors.textFaint : AppColors.danger,
+        ),
       ],
       bottom: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -283,16 +335,25 @@ class _RouteCreateScreenState extends ConsumerState<RouteCreateScreen> {
                       polylines: [
                         if ((_roadPoints ?? _points).length >= 2)
                           RidePolyline(
-                            points: List<GeoPoint>.from(
-                              _roadPoints ?? _points,
-                            ),
+                            points: List<GeoPoint>.from(_roadPoints ?? _points),
                             color: AppColors.orange,
                             width: 7,
                           ),
                       ],
-                      userPos: state.me.pos,
-                      focus: state.me.pos,
-                      minZoom: 0.85,
+                      // Show the dot only after a real fix, never on the
+                      // default city centre.
+                      userPos: _meLocated ? state.me.pos : null,
+                      focus: _focusPos ?? (_meLocated ? state.me.pos : null),
+                      focusNonce: _focusNonce,
+                      focusZoom: 14.5,
+                      bounds: _points.length >= 2
+                          ? GeoBounds.fromPoints(
+                              _roadPoints ?? _points,
+                              pad: 0.25,
+                            )
+                          : null,
+                      fitAll: _points.length >= 2,
+                      fitPadding: const EdgeInsets.fromLTRB(28, 48, 28, 62),
                       onTapGeo: _addPoint,
                     ),
                   ),
@@ -315,9 +376,7 @@ class _RouteCreateScreenState extends ConsumerState<RouteCreateScreen> {
                           child: _MapAction(
                             label: tr('Старт от меня'),
                             icon: Icons.my_location_rounded,
-                            onTap: () => _addPoint(
-                              offsetPoint(state.me.pos, 0.02, 0.02),
-                            ),
+                            onTap: _addMeAsPoint,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -358,19 +417,21 @@ class _RouteCreateScreenState extends ConsumerState<RouteCreateScreen> {
                 icon: Icons.touch_app_rounded,
                 color: AppColors.purple,
                 title: tr('Как построить маршрут'),
-                text: tr('Поставьте на карте минимум две точки — старт и финиш. Промежуточные точки добавят изгибов, а кнопка «Замкнуть круг» вернёт маршрут к старту. Кнопка «Проложить по дорогам» строит трек по реальным дорогам через OSRM; без сети маршрут сохранится по прямой.'),
+                text: tr(
+                  'Поставьте на карте минимум две точки — старт и финиш. Промежуточные точки добавят изгибов, а кнопка «Замкнуть круг» вернёт маршрут к старту. Кнопка «Проложить по дорогам» строит трек по реальным дорогам через OSRM; без сети маршрут сохранится по прямой.',
+                ),
               ),
             ),
-           FieldLabel(tr('Название маршрута')),
+          FieldLabel(tr('Название маршрута')),
           TextField(
             controller: _title,
             maxLength: 48,
             textCapitalization: TextCapitalization.sentences,
-            decoration:  InputDecoration(
+            decoration: InputDecoration(
               hintText: tr('Например: Вечернее кольцо по набережной'),
             ),
           ),
-           FieldLabel(tr('Сложность')),
+          FieldLabel(tr('Сложность')),
           SegmentedTabs(
             labels: [
               difficultyLabel('easy'),
@@ -380,7 +441,7 @@ class _RouteCreateScreenState extends ConsumerState<RouteCreateScreen> {
             index: _difficulties.indexOf(_difficulty),
             onChanged: (i) => setState(() => _difficulty = _difficulties[i]),
           ),
-           FieldLabel(tr('Теги'), hint: tr('что важно знать о маршруте')),
+          FieldLabel(tr('Теги'), hint: tr('что важно знать о маршруте')),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -397,7 +458,7 @@ class _RouteCreateScreenState extends ConsumerState<RouteCreateScreen> {
                 ),
             ],
           ),
-           FieldLabel(tr('Обложка')),
+          FieldLabel(tr('Обложка')),
           SizedBox(
             height: 64,
             child: ListView.separated(
@@ -425,22 +486,26 @@ class _RouteCreateScreenState extends ConsumerState<RouteCreateScreen> {
               },
             ),
           ),
-           FieldLabel(tr('Описание')),
+          FieldLabel(tr('Описание')),
           TextField(
             controller: _description,
             maxLines: 3,
             maxLength: 300,
             textCapitalization: TextCapitalization.sentences,
-            decoration:  InputDecoration(
-              hintText: tr('Покрытие, трафик, где остановиться, для кого подходит'),
+            decoration: InputDecoration(
+              hintText: tr(
+                'Покрытие, трафик, где остановиться, для кого подходит',
+              ),
             ),
           ),
           const SizedBox(height: 8),
-           InfoBanner(
+          InfoBanner(
             icon: Icons.safety_check_rounded,
             color: AppColors.green,
             title: tr('Безопасность'),
-            text: tr('Не указывайте скорость как цель маршрута и не призывайте к опасному вождению. Расчётное время — ориентир для спокойного темпа, а не норматив.'),
+            text: tr(
+              'Не указывайте скорость как цель маршрута и не призывайте к опасному вождению. Расчётное время — ориентир для спокойного темпа, а не норматив.',
+            ),
           ),
         ],
       ),

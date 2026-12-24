@@ -1,6 +1,6 @@
 # TWIND — Архитектура
 
-> Версия 0.1.0+5. Документ описывает то, что реально реализовано в коде, и отдельно —
+> Версия 0.1.0+6. Документ описывает то, что реально реализовано в коде, и отдельно —
 > серверный черновик, который ещё не подключён.
 
 ## 1. Общая схема
@@ -32,7 +32,7 @@
         ▼                                               ▼
 ┌──────────────────────────────────────┐   ┌──────────────────────────────────────────┐
 │ Открытые сервисы OpenStreetMap       │   │ Supabase (черновик) / LiveKit / push / ИИ│
-│ • тайлы OSM/CARTO (flutter_map)      │   │ PostgreSQL + PostGIS + RLS, Auth, Storage│
+│ • тайлы OSM (flutter_map, +зеркало)  │   │ PostgreSQL + PostGIS + RLS, Auth, Storage│
 │ • Overpass API — места (PlacesService)│  │ Edge Function trip-assistant (Deno)      │
 │ • Nominatim — поиск (GeocodingService)│  │ статус в UI: «не подключено»             │
 │ • OSRM — маршруты (RoutingService)   │   └──────────────────────────────────────────┘
@@ -174,14 +174,31 @@ CREATE TABLE docs (
 
 ## 7. Карта, места, поиск и маршруты
 
-- `RideMap` (`lib/widgets/ride_map.dart`) — `flutter_map` 8.4 + `latlong2`: тёмные тайлы
-  OpenStreetMap/CARTO, `MarkerLayer` (маркеры `RideMarker` с `MapPin`/иконками),
-  `PolylineLayer` (`RidePolyline`), `MapController`, `onTapGeo`, атрибуция OSM/CARTO,
-  `User-Agent: TWIND/0.1.0 (app.rideon.mobile)`. API (`RideMap`, `RideMarker`,
+- `RideMap` (`lib/widgets/ride_map.dart`) — `flutter_map` 8.4 + `latlong2`: тайлы
+  OpenStreetMap без ключей (`https://tile.openstreetmap.org/{z}/{x}/{y}.png`, резерв
+  `fallbackUrl` `https://tile.openstreetmap.de/{z}/{x}/{y}.png`; CARTO-тайлы не
+  используются — отдают заглушку «API KEY REQUIRED»), тёмный `ColorFiltered`
+  (`kDarkMapFilter`) только вокруг `TileLayer`, `MarkerLayer` (маркеры `RideMarker` с
+  `MapPin`/иконками), `PolylineLayer` (`RidePolyline`), `MapController`, `onTapGeo`,
+  синяя точка `userPos`, явные `focus` / `focusNonce` / `focusZoom`, `fitAll` по
+  `bounds`, `attributionInsets`, атрибуция «© OpenStreetMap contributors»,
+  `User-Agent: TWIND/0.1.0 (app.rideon.mobile)`. `NetworkTileProvider.headers` —
+  изменяемая map (её дополняет `TileLayer`). API (`RideMap`, `RideMarker`,
   `RidePolyline`, `GeoBounds`, `MapPin`) сохранён для всех экранов.
-- `MapScreen`: слои райдеров (по согласию), реальных мест, маршрутов, встреч; поиск
-  Nominatim с пином и перецентровкой; кнопка GPS (`_locate`); «Рядом со мной» — только
-  локальный список по правилам приватности; динамический подзаголовок с центром карты.
+- **Геолокация (`LocationService`, `locationServiceProvider`):** `locate()` проверяет
+  GPS, запрашивает разрешение, пробует high → medium → свежую последнюю известную
+  позицию (≤30 мин) и возвращает `LocationResult` (`pos` / `failure`: `serviceDisabled`,
+  `permissionDenied`, `permissionDeniedForever`, `timeout`, `unavailable`, `stale`).
+  `currentPosition()` и `positionStream()` — совместимые обёртки для `TWIND RIDE` и
+  помощи; без GPS-плагина сервис мягко возвращает `unavailable`, не бросая исключение.
+- `MapScreen`: при открытии сама вызывает `_locate(silent: true)` и центрирует карту
+  на райдере (зум 15.5); при ошибке — карточка с причиной и кнопками «Настройки» /
+  «Повторить», повтор при возврате из настроек; слои райдеров (по согласию), реальных
+  мест, маршрутов, встреч; поиск Nominatim с пином; планировщик маршрута на карте:
+  «Маршрут» → «Старт от меня» / тап (без GPS первый тап — старт, второй — финиш) /
+  место из поиска → OSRM → полилиния, км/мин, бейдж «По дорогам OSRM» / «По прямой»,
+  «Повторить по дорогам OSRM», «Сохранить» (`createRoute`), «В RIDE» (`setActiveRoute`
+  → `/ride`), сброс; «Рядом со мной» — только локальный список по правилам приватности.
 - **Места (`PlacesService`, `PlacesController`):** Overpass API, 3 зеркала по порядку
   (`overpass.openstreetmap.fr`, `overpass-api.de`, `maps.mail.ru`), 8 категорий
   (`cafe`, `fuel`, `wash`, `view`, `photo`, `nature`, `road`, `service`), радиус 3–4,5 км,
@@ -193,10 +210,15 @@ CREATE TABLE docs (
 - **Поиск (`GeocodingService`):** Nominatim `/search` (`format=jsonv2`, `limit=6`,
   `accept-language` ru/en, `viewbox` ±1,5° вокруг позиции, таймаут 15 с); ошибки сети
   возвращают пустой список.
-- **Маршруты (`RoutingService`):** OSRM `router.project-osrm.org/route/v1/driving/…`
+- **Маршруты (`RoutingService`, `routingServiceProvider`):** OSRM
+  `router.project-osrm.org/route/v1/driving/…` и резерв
+  `routing.openstreetmap.de/routed-car/route/v1/driving/…`
   (`overview=full&geometries=geojson&steps=false`), до 24 точек (прореживание), кэш,
-  таймаут 16 с; при ошибке — `RouteResult.estimate` по прямой (42 км/ч) с флагом
-  `onRoads = false`. Используется в конструкторе маршрута, «Удиви меня» и помощнике поездок.
+  таймаут 8 с на сервер, битые ответы отбраковываются; при недоступности обоих —
+  `RouteResult.estimate` по прямой (42 км/ч) с флагом `onRoads = false`. Используется
+  на карте, в конструкторе маршрута, «Удиви меня» и помощнике поездок. Конструктор
+  маршрута при открытии определяет реальную позицию, «Старт от меня» ставит её без
+  сдвига, карта вписывает точки/трек.
 - `mapLibreStyleUrl` остаётся опциональной настройкой на будущее (`AppConfig.mapLibreStyleUrl`).
 
 ## 7.1 Локализация
@@ -293,13 +315,21 @@ CREATE TABLE docs (
   обслуживание, приватность и дом, места (`setNearbyPlaces`, `placeById`), уведомления и
   жалобы, чаты/клубы/помощь/голосовые комнаты, маршруты, `resetUserData`, сохранение и
   загрузка репозитория, `state.next()`.
-- `test/widget_test.dart` — 23 виджет-сценария на телефонном вьюпорте 430×932 (DPR 3):
+- `test/map_services_test.dart` — 5 юнит-тестов сервисов карты: мягкий отказ
+  `LocationService` без GPS-плагина и `LocationResult`, фолбэк `RoutingService` на
+  второй сервер и разбор дорожной геометрии, `null` + оценка по прямой при недоступности
+  всех серверов, отбраковка битого ответа OSRM.
+- `test/widget_test.dart` — 27 виджет-сценариев на телефонном вьюпорте 430×932 (DPR 3):
   10 вкладок дока, онбординг без демо-входа, локальный вход, полный сценарий регистрации
   (4 поля, переключение режимов, успех → `/feed`), форма входа/регистрации с эмуляцией
   открытой клавиатуры (`FakeViewPadding(bottom: 900)` — регистрация и ошибка входа без
   потери ввода), рендер всех вторичных маршрутов без исключений на пустом состоянии,
   редактирование профиля, уведомления «прочитать все», приватность и маска дома,
-  переключение RU/EN. Всего вместе с `logic_test.dart` и `controller_test.dart` — 61 тест.
+  переключение RU/EN; новые тесты карты с `FakeLocationService` / `FakeRoutingService`:
+  автолокация и тайлы OSM (URL/fallback/фильтр/атрибуция), `permissionDeniedForever` →
+  настройки → повтор, маршрут на карте → сохранение → `TWIND RIDE`, автолокация
+  конструктора маршрута. Всего вместе с `logic_test.dart`, `controller_test.dart` и
+  `map_services_test.dart` — 70 тестов.
 - Форма входа/регистрации (`lib/features/auth/auth_screen.dart`): один `AppPage` с
   `resizeToAvoidBottomInset: true` и `SingleChildScrollView` внутри — без нижней панели и
   без ручного отступа `MediaQuery.viewInsets.bottom` (иначе клавиатура учитывалась бы

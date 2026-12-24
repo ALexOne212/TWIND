@@ -77,7 +77,7 @@
 | `InfoBanner` | `common.dart` | Цветной баннер-предупреждение (честные статусы сервисов). |
 | `AppEmpty` | `common.dart` | Пустое состояние с иконкой, текстом и действием. |
 | `AppLogo`, `IconOrb` | `common.dart` | Логотип TWIND (векторная марка `_TwindMarkPainter` + текст) и декоративная иконка в круге. |
-| `RideMap`, `RideMarker`, `RidePolyline`, `MapPin` | `ride_map.dart` | Реальная карта на `flutter_map` (тайлы OpenStreetMap/CARTO) с маркерами, линиями, фокусом, границами и атрибуцией. |
+| `RideMap`, `RideMarker`, `RidePolyline`, `MapPin` | `ride_map.dart` | Реальная карта на `flutter_map` (тайлы OpenStreetMap + резервное зеркало, тёмный фильтр только на тайлы) с маркерами, линиями, фокусом, границами и атрибуцией. |
 | `PostCard` | `post_card.dart` | Компактная карточка поста: автор, строка места, реакции, комментарии, «сохранить» (без крупного изображения). |
 | Шторки | `common.dart`, `moderation/report_sheet.dart` | `showAppSheet<T>()`, `showConfirm()`, `showSnack()`, жалоба. |
 | Иконки | `icons.dart` | Единый набор векторных иконок Material (без эмодзи), в т. ч. для категорий квестов и помощи. |

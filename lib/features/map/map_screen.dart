@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/services/geocoding_service.dart';
 import '../../core/services/location_service.dart';
 import '../../core/services/privacy.dart';
+import '../../core/services/routing_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/geo.dart';
@@ -15,10 +16,11 @@ import '../../state/app_controller.dart';
 import '../../state/places_controller.dart';
 import '../../widgets/common.dart';
 import '../../widgets/icons.dart';
-import '../../widgets/ride_map.dart';
 import '../../widgets/kit.dart';
+import '../../widgets/ride_map.dart';
 
 import '../../core/l10n/l10n.dart';
+
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({super.key});
 
@@ -26,25 +28,457 @@ class MapScreen extends ConsumerStatefulWidget {
   ConsumerState<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends ConsumerState<MapScreen> {
+class _MapScreenState extends ConsumerState<MapScreen>
+    with WidgetsBindingObserver {
   bool _showMeets = true;
   bool _showRiders = true;
   bool _showPlaces = true;
   bool _showRoutes = false;
-  int _mapEpoch = 0;
-  GeoPoint? _focusPos;
-  GeoSearchResult? _searchPin;
+
+  // Location state.
   bool _locating = false;
+  bool _hasFix = false;
+  LocationFailure? _locFailure;
+  GeoPoint? _focusPos;
+  int _focusNonce = 0;
+  GeoSearchResult? _searchPin;
+
+  // Route planner on the main map.
+  bool _routeMode = false;
+  bool _routing = false;
+  GeoPoint? _routeStart;
+  GeoPoint? _routeEnd;
+  String? _routeEndName;
+  RouteResult? _routeResult;
+  String? _savedRouteId;
+  int _routeRequestId = 0;
+
+  bool get _routeActive => _routeMode || _routeEnd != null || _routing;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final pos = ref.read(appControllerProvider).me.pos;
       ref.read(placesProvider.notifier).load(pos);
+      // Ask for location permission and centre the map on the rider right
+      // away, so the user dot is visible without pressing anything.
+      _locate(silent: true);
     });
   }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (_hasFix || _locating) return;
+    final failure = _locFailure;
+    // Returning from the system settings (GPS / app permissions): retry.
+    if (failure != null && failure != LocationFailure.permissionDenied) {
+      _locate(silent: true);
+    }
+  }
+
+  String _locationFailureMessage(LocationFailure? failure) {
+    switch (failure) {
+      case LocationFailure.serviceDisabled:
+        return tr('Геолокация выключена. Включите GPS в настройках телефона.');
+      case LocationFailure.permissionDenied:
+        return tr(
+          'Нужен доступ к геолокации. Нажмите «Повторить» и разрешите его.',
+        );
+      case LocationFailure.permissionDeniedForever:
+        return tr(
+          'Доступ к геолокации запрещён. Включите его в настройках приложения.',
+        );
+      case LocationFailure.timeout:
+        return tr(
+          'Нет сигнала GPS. Проверьте, что геолокация включена, и повторите.',
+        );
+      case LocationFailure.unavailable:
+      case null:
+        return tr('Геолокация недоступна. Проверьте настройки и повторите.');
+    }
+  }
+
+  Future<void> _locate({bool silent = false}) async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    final res = await ref.read(locationServiceProvider).locate();
+    if (!mounted) return;
+    final pos = res.pos;
+    setState(() {
+      _locating = false;
+      if (pos == null) {
+        _locFailure = res.failure ?? LocationFailure.unavailable;
+      } else {
+        _locFailure = null;
+        _hasFix = true;
+        _focusPos = pos;
+        _focusNonce++;
+      }
+    });
+    if (pos == null) {
+      if (!silent) showSnack(context, _locationFailureMessage(res.failure));
+      return;
+    }
+    // The position is stored locally only (never uploaded).
+    ref.read(appControllerProvider.notifier).setMyPosition(pos);
+    await ref.read(placesProvider.notifier).load(pos, force: true);
+    if (!mounted) return;
+    if (!silent) {
+      final ps = ref.read(placesProvider);
+      if (ps.error != null) {
+        showSnack(context, ps.error!);
+      } else {
+        showSnack(
+          context,
+          tr('Позиция обновлена · мест OpenStreetMap рядом: {0}', [
+            ps.places.length,
+          ]),
+        );
+      }
+    }
+  }
+
+  Future<void> _openSettings() async {
+    final loc = ref.read(locationServiceProvider);
+    try {
+      if (_locFailure == LocationFailure.serviceDisabled) {
+        await loc.openLocationSettings();
+      } else {
+        await loc.openAppSettings();
+      }
+    } catch (_) {
+      // Settings cannot be opened on this device; nothing else to do.
+    }
+  }
+
+  // ------------------------------------------------------------- route planner
+
+  void _clearRoute() {
+    _routeRequestId++;
+    setState(() {
+      _routeMode = false;
+      _routing = false;
+      _routeStart = null;
+      _routeEnd = null;
+      _routeEndName = null;
+      _routeResult = null;
+      _savedRouteId = null;
+      _focusPos = null;
+      _focusNonce++;
+    });
+  }
+
+  void _toggleRouteMode() {
+    if (_routeActive) {
+      _clearRoute();
+      return;
+    }
+    setState(() {
+      _routeMode = true;
+      _routeStart = null;
+      _routeEnd = null;
+      _routeEndName = null;
+      _routeResult = null;
+      _savedRouteId = null;
+      _searchPin = null;
+    });
+    if (!_hasFix && !_locating) _locate(silent: true);
+  }
+
+  Future<void> _startFromMe() async {
+    if (!_hasFix) {
+      await _locate();
+      if (!mounted || !_hasFix) return;
+    }
+    final me = ref.read(appControllerProvider).me.pos;
+    setState(() {
+      _routeMode = true;
+      _routeStart = me;
+      _routeEnd = null;
+      _routeEndName = null;
+      _routeResult = null;
+      _savedRouteId = null;
+    });
+  }
+
+  Future<void> _onMapTap(GeoPoint p) async {
+    if (_routing) return;
+    if (!_routeMode && _routeEnd == null) return;
+    // No GPS fix yet: the first tap chooses the start point, the second one
+    // becomes the finish (unless a destination was already picked in search).
+    if (!_hasFix && _routeStart == null) {
+      final end = _routeEnd;
+      if (end != null) {
+        await _buildRoute(p, end, endName: _routeEndName);
+        return;
+      }
+      setState(() {
+        _routeStart = p;
+        _routeResult = null;
+        _routeEndName = null;
+        _savedRouteId = null;
+      });
+      return;
+    }
+    final start = _routeStart ?? ref.read(appControllerProvider).me.pos;
+    await _buildRoute(start, p);
+  }
+
+  Future<void> _buildRoute(
+    GeoPoint start,
+    GeoPoint end, {
+    String? endName,
+  }) async {
+    if (haversineKm(start, end) < 0.03) {
+      showSnack(
+        context,
+        tr('Точки слишком близко друг к другу — выберите место подальше'),
+      );
+      return;
+    }
+    final id = ++_routeRequestId;
+    setState(() {
+      _routeStart = start;
+      _routeEnd = end;
+      _routeEndName = endName;
+      _routeResult = null;
+      _savedRouteId = null;
+      _routing = true;
+      _routeMode = true;
+      _searchPin = null;
+    });
+    final res = await ref.read(routingServiceProvider).route([start, end]);
+    if (!mounted || id != _routeRequestId) return;
+    setState(() {
+      _routing = false;
+      _routeResult = res ?? RouteResult.estimate([start, end]);
+      _routeMode = false;
+    });
+    if (res == null) {
+      showSnack(
+        context,
+        tr('OSRM недоступен: показана схема по прямой. Попробуйте позже.'),
+      );
+    }
+  }
+
+  Future<void> _retryRoute() async {
+    final start = _routeStart;
+    final end = _routeEnd;
+    if (start == null || end == null || _routing) return;
+    await _buildRoute(start, end, endName: _routeEndName);
+  }
+
+  Future<void> _routeToSearchPin() async {
+    final pin = _searchPin;
+    if (pin == null) return;
+    if (!_hasFix && _routeStart == null) {
+      await _locate(silent: true);
+      if (!mounted) return;
+      if (!_hasFix && _routeStart == null) {
+        showSnack(
+          context,
+          tr(
+            'Не удалось определить вашу позицию. Постройте маршрут от точки на карте или нажмите «Я здесь».',
+          ),
+        );
+        return;
+      }
+    }
+    final start = _routeStart ?? ref.read(appControllerProvider).me.pos;
+    await _buildRoute(start, pin.pos, endName: pin.title);
+  }
+
+  void _saveRoute({bool toRide = false}) {
+    final res = _routeResult;
+    final start = _routeStart;
+    final end = _routeEnd;
+    if (res == null || start == null || end == null) return;
+    final ctrl = ref.read(appControllerProvider.notifier);
+    var id = _savedRouteId;
+    if (id == null) {
+      final name = _routeEndName;
+      final rawTitle = name != null && name.isNotEmpty
+          ? tr('Маршрут до «{0}»', [name])
+          : tr('Маршрут по карте');
+      final title = rawTitle.length > 48 ? rawTitle.substring(0, 48) : rawTitle;
+      final route = ctrl.createRoute(
+        title: title,
+        description: tr('Построен на карте TWIND: {0} → {1}', [
+          '${start.lat.toStringAsFixed(5)}, ${start.lng.toStringAsFixed(5)}',
+          '${end.lat.toStringAsFixed(5)}, ${end.lng.toStringAsFixed(5)}',
+        ]),
+        difficulty: 'medium',
+        points: List<GeoPoint>.from(res.points),
+        coverAsset: photoAsset(1 + ((end.lat.abs() * 1000).round() % 12)),
+        distanceKm: res.distanceKm,
+        durationMin: res.durationMin,
+      );
+      id = route.id;
+      setState(() => _savedRouteId = id);
+    }
+    if (toRide) {
+      ctrl.setActiveRoute(id);
+      context.go('/ride');
+    } else {
+      context.push('/route/$id');
+    }
+  }
+
+  Future<void> _openSearch() async {
+    final near = _focusPos ?? ref.read(appControllerProvider).me.pos;
+    await showAppSheet<void>(
+      context,
+      title: tr('Поиск на карте'),
+      subtitle: tr('Адреса и места из OpenStreetMap · Nominatim'),
+      builder: (sheetCtx) => _MapSearchSheet(
+        near: near,
+        onPick: (r) {
+          Navigator.of(sheetCtx).pop();
+          setState(() {
+            _searchPin = r;
+            _focusPos = r.pos;
+            _focusNonce++;
+          });
+          if (_routeMode || _routeEnd != null) {
+            _routeToSearchPin();
+          }
+        },
+      ),
+    );
+  }
+
+  void _openPrivacySheet() {
+    showAppSheet<void>(
+      context,
+      title: tr('Геолокация'),
+      subtitle: tr('Согласие и видимость'),
+      builder: (sheetCtx) => Consumer(
+        builder: (context, ref, _) {
+          final state = ref.watch(appControllerProvider);
+          final ctrl = ref.read(appControllerProvider.notifier);
+          final s = state.settings;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              InfoBanner(
+                icon: Icons.cloud_off_rounded,
+                color: AppColors.purple,
+                title: tr('Сервер не подключён — данные не передаются'),
+                text: tr(
+                  'Геолокация не отправляется на сервер. Координаты нужны только для карты и поиска мест рядом с вами; переключатели ниже управляют отображением на этом устройстве.',
+                ),
+              ),
+              const SizedBox(height: 12),
+              SwitchTile(
+                icon: Icons.location_on_rounded,
+                color: AppColors.green,
+                title: tr('Показывать меня на карте'),
+                subtitle: tr(
+                  'По умолчанию выключено. Ваша точка видна только вам на этом экране.',
+                ),
+                value: s.showOnMap,
+                onChanged: (v) {
+                  ctrl.setShowOnMap(v);
+                  showSnack(
+                    context,
+                    v
+                        ? tr('Точка показывается только на этом устройстве')
+                        : tr('Вы скрыты с карты'),
+                  );
+                },
+              ),
+              const SizedBox(height: 8),
+              SwitchTile(
+                icon: Icons.people_alt_rounded,
+                color: AppColors.info,
+                title: tr('Делиться с друзьями'),
+                subtitle: tr(
+                  'Согласие на обмен позицией с подписанными райдерами. Отправка включится после подключения сервера.',
+                ),
+                value: s.shareWithFriends,
+                onChanged: ctrl.setShareWithFriends,
+              ),
+              const SizedBox(height: 8),
+              SwitchTile(
+                icon: Icons.near_me_rounded,
+                color: AppColors.orange,
+                title: tr('Участвовать в поиске «Рядом»'),
+                subtitle: tr(
+                  'Показывать райдеров поблизости и находить вас в ответ.',
+                ),
+                value: s.nearbyEnabled,
+                onChanged: ctrl.setNearbyEnabled,
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.cardHi,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.stroke),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.home_outlined,
+                      color: AppColors.green,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr('Домашняя точка'),
+                            style: AppText.body(13, weight: FontWeight.w700),
+                          ),
+                          Text(
+                            state.settings.hasHome
+                                ? tr('Скрыта настройками · радиус {0} км', [
+                                    (s.hideHomeRadiusM / 1000).toStringAsFixed(
+                                      1,
+                                    ),
+                                  ])
+                                : tr(
+                                    'Не задана. Добавьте её в настройках приватности.',
+                                  ),
+                            style: AppText.body(12, color: AppColors.textDim),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              GhostButton(
+                label: tr('Все настройки приватности'),
+                icon: Icons.shield_outlined,
+                onPressed: () {
+                  Navigator.of(sheetCtx).pop();
+                  context.push('/settings/privacy');
+                },
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  // --------------------------------------------------------------------- build
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +498,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         RideMarker(
           id: 'search_pin',
           position: _searchPin!.pos,
-          child: MapPin(
+          child: const MapPin(
             icon: Icons.search_rounded,
             color: AppColors.info,
             size: 42,
@@ -150,12 +584,73 @@ class _MapScreenState extends ConsumerState<MapScreen> {
       }
     }
 
-    final focus = _focusPos ?? state.me.pos;
-    final subtitle = placesState.loading
+    // Route planned on the map is drawn on top of everything else.
+    final planned = _routeResult;
+    if (planned != null && planned.points.length >= 2) {
+      polylines.add(
+        RidePolyline(
+          points: planned.points,
+          color: planned.onRoads ? AppColors.green : AppColors.orange,
+          width: 8,
+        ),
+      );
+    }
+    final routeStart = _routeStart ?? (_hasFix ? state.me.pos : null);
+    if (_routeActive) {
+      if (routeStart != null &&
+          (_routeStart != null || planned != null || _routing)) {
+        markers.add(
+          RideMarker(
+            id: 'route_start',
+            position: routeStart,
+            child: const MapPin(
+              icon: Icons.trip_origin_rounded,
+              color: AppColors.green,
+              size: 34,
+              selected: true,
+            ),
+          ),
+        );
+      }
+      if (_routeEnd != null) {
+        markers.add(
+          RideMarker(
+            id: 'route_end',
+            position: _routeEnd!,
+            child: const MapPin(
+              icon: Icons.flag_rounded,
+              color: AppColors.orange,
+              size: 38,
+              selected: true,
+            ),
+          ),
+        );
+      }
+    }
+    final fitPoints = <GeoPoint>[];
+    if (_routeActive) {
+      if (routeStart != null) fitPoints.add(routeStart);
+      if (_routeEnd != null) fitPoints.add(_routeEnd!);
+      if (planned != null) fitPoints.addAll(planned.points);
+    }
+    final routeBounds = fitPoints.length >= 2
+        ? GeoBounds.fromPoints(fitPoints, pad: 0.22)
+        : null;
+
+    final subtitle = _locating
+        ? tr('Определяем вашу позицию…')
+        : placesState.loading
         ? tr('Загрузка мест OpenStreetMap…')
         : placesState.error != null
         ? tr('OpenStreetMap недоступен · карта работает')
+        : _hasFix
+        ? tr('Вы на карте · мест рядом: {0}', [state.places.length])
         : tr('OpenStreetMap · онлайн · мест: {0}', [state.places.length]);
+
+    final showLocationNotice = _locFailure != null && !_hasFix;
+    final needsSettings =
+        _locFailure == LocationFailure.serviceDisabled ||
+        _locFailure == LocationFailure.permissionDeniedForever;
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -163,12 +658,19 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         children: [
           Positioned.fill(
             child: RideMap(
-              key: ValueKey('map-$_mapEpoch'),
               markers: markers,
               polylines: polylines,
-              userPos: state.me.pos,
-              focus: focus,
-              minZoom: 0.9,
+              // Never draw the "you are here" dot on the default city centre:
+              // it appears only after a real GPS fix was received.
+              userPos: _hasFix ? state.me.pos : null,
+              focus: _focusPos,
+              focusNonce: _focusNonce,
+              focusZoom: 15.5,
+              bounds: routeBounds,
+              fitAll: routeBounds != null,
+              fitPadding: const EdgeInsets.fromLTRB(36, 176, 36, 216),
+              attributionInsets: const EdgeInsets.only(right: 12, bottom: 172),
+              onTapGeo: _routeActive ? _onMapTap : null,
             ),
           ),
           // Soft top gradient to keep controls readable over the map.
@@ -234,9 +736,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                         onTap: _openSearch,
                       ),
                       const SizedBox(width: 8),
-                      RoundIconButton(
-                        icon: Icons.my_location_rounded,
-                        onTap: _locating ? null : _locate,
+                      Tooltip(
+                        message: tr('Найти меня на карте'),
+                        child: RoundIconButton(
+                          icon: Icons.my_location_rounded,
+                          color: _hasFix
+                              ? AppColors.green
+                              : (_locFailure != null
+                                    ? AppColors.warning
+                                    : AppColors.text),
+                          onTap: _locating ? null : () => _locate(),
+                        ),
                       ),
                       const SizedBox(width: 8),
                       RoundIconButton(
@@ -254,6 +764,13 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     children: [
+                      _LayerChip(
+                        label: tr('Маршрут'),
+                        icon: Icons.alt_route_rounded,
+                        color: AppColors.orange,
+                        selected: _routeActive,
+                        onTap: _toggleRouteMode,
+                      ),
                       _LayerChip(
                         label: tr('Сборы'),
                         icon: Icons.flag_rounded,
@@ -285,15 +802,191 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     ],
                   ),
                 ),
+                if (_searchPin != null && !_routeActive)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(12, 5, 4, 5),
+                      decoration: BoxDecoration(
+                        color: AppColors.card.withValues(alpha: 0.96),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.stroke),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.location_on_rounded,
+                            size: 18,
+                            color: AppColors.info,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _searchPin!.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.body(13, weight: FontWeight.w700),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _routeToSearchPin,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                              minimumSize: const Size(0, 34),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(tr('Маршрут')),
+                          ),
+                          GestureDetector(
+                            onTap: () => setState(() => _searchPin = null),
+                            behavior: HitTestBehavior.opaque,
+                            child: const Padding(
+                              padding: EdgeInsets.all(6),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: AppColors.textDim,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (showLocationNotice)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.card.withValues(alpha: 0.96),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: AppColors.orange.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Padding(
+                                padding: EdgeInsets.only(top: 1),
+                                child: Icon(
+                                  Icons.location_off_rounded,
+                                  size: 17,
+                                  color: AppColors.orange,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  _locationFailureMessage(_locFailure),
+                                  style: AppText.body(
+                                    12.5,
+                                    height: 1.35,
+                                    weight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              if (needsSettings)
+                                TextButton(
+                                  onPressed: _openSettings,
+                                  style: TextButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                    ),
+                                    minimumSize: const Size(0, 34),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: Text(tr('Настройки')),
+                                ),
+                              TextButton(
+                                onPressed: _locating ? null : () => _locate(),
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  minimumSize: const Size(0, 34),
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: Text(tr('Повторить')),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 const Spacer(),
                 // ------------------------------------------- bottom overlay
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () => context.go('/who-rides'),
+                if (_routeActive)
+                  _buildRoutePanel()
+                else ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            onTap: () => context.go('/who-rides'),
+                            behavior: HitTestBehavior.opaque,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 11,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.card.withValues(alpha: 0.92),
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: AppColors.stroke),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.bolt_rounded,
+                                    color: AppColors.orange,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      'TWIND CREW · ${state.meets.length}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppText.body(
+                                        13,
+                                        weight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 18,
+                                    color: AppColors.textDim,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        GestureDetector(
+                          onTap: _openPrivacySheet,
                           behavior: HitTestBehavior.opaque,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -301,95 +994,55 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                               vertical: 11,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.card.withValues(alpha: 0.92),
+                              color: settings.showOnMap
+                                  ? AppColors.green.withValues(alpha: 0.2)
+                                  : AppColors.card.withValues(alpha: 0.92),
                               borderRadius: BorderRadius.circular(18),
-                              border: Border.all(color: AppColors.stroke),
+                              border: Border.all(
+                                color: settings.showOnMap
+                                    ? AppColors.green.withValues(alpha: 0.6)
+                                    : AppColors.stroke,
+                              ),
                             ),
                             child: Row(
                               children: [
-                                const Icon(
-                                  Icons.bolt_rounded,
-                                  color: AppColors.orange,
+                                Icon(
+                                  settings.showOnMap
+                                      ? Icons.location_on_rounded
+                                      : Icons.location_off_rounded,
                                   size: 18,
+                                  color: settings.showOnMap
+                                      ? AppColors.green
+                                      : AppColors.textDim,
                                 ),
                                 const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    'TWIND CREW · ${state.meets.length}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppText.body(
-                                      13,
-                                      weight: FontWeight.w800,
-                                    ),
+                                Text(
+                                  settings.showOnMap
+                                      ? tr('Я на карте')
+                                      : tr('Только для меня'),
+                                  style: AppText.body(
+                                    13,
+                                    weight: FontWeight.w800,
+                                    color: settings.showOnMap
+                                        ? AppColors.green
+                                        : AppColors.text,
                                   ),
-                                ),
-                                const Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 18,
-                                  color: AppColors.textDim,
                                 ),
                               ],
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: _openPrivacySheet,
-                        behavior: HitTestBehavior.opaque,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 11,
-                          ),
-                          decoration: BoxDecoration(
-                            color: settings.showOnMap
-                                ? AppColors.green.withValues(alpha: 0.2)
-                                : AppColors.card.withValues(alpha: 0.92),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: settings.showOnMap
-                                  ? AppColors.green.withValues(alpha: 0.6)
-                                  : AppColors.stroke,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                settings.showOnMap
-                                    ? Icons.location_on_rounded
-                                    : Icons.location_off_rounded,
-                                size: 18,
-                                color: settings.showOnMap
-                                    ? AppColors.green
-                                    : AppColors.textDim,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                settings.showOnMap ? tr('Я на карте') : tr('Я скрыт'),
-                                style: AppText.body(
-                                  13,
-                                  weight: FontWeight.w800,
-                                  color: settings.showOnMap
-                                      ? AppColors.green
-                                      : AppColors.text,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                SizedBox(
-                  height: 112,
-                  child: _NearbyStrip(
-                    riders: visible,
-                    hiddenByHome: hiddenByHome,
+                  SizedBox(
+                    height: 112,
+                    child: _NearbyStrip(
+                      riders: visible,
+                      hiddenByHome: hiddenByHome,
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 6),
               ],
             ),
@@ -399,161 +1052,236 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     );
   }
 
-  Future<void> _locate() async {
-    if (_locating) return;
-    setState(() => _locating = true);
-    final pos = await const LocationService().currentPosition();
-    if (!mounted) return;
-    setState(() => _locating = false);
-    if (pos == null) {
-      showSnack(
-        context,
-        tr('GPS недоступен: нет разрешения или сигнала. Показана сохранённая точка.'),
-      );
-      return;
-    }
-    ref.read(appControllerProvider.notifier).setMyPosition(pos);
-    setState(() {
-      _focusPos = pos;
-      _searchPin = null;
-      _mapEpoch++;
-    });
-    await ref.read(placesProvider.notifier).load(pos, force: true);
-    if (!mounted) return;
-    final ps = ref.read(placesProvider);
-    if (ps.error != null) {
-      showSnack(context, ps.error!);
-    } else {
-      showSnack(
-        context,
-        tr('Позиция обновлена · мест OpenStreetMap рядом: {0}', [ps.places.length]),
-      );
-    }
-  }
+  Widget _buildRoutePanel() {
+    final res = _routeResult;
+    final hasStart = _routeStart != null || _hasFix;
+    final title =
+        res != null && _routeEndName != null && _routeEndName!.isNotEmpty
+        ? tr('Маршрут до «{0}»', [_routeEndName])
+        : tr('Маршрут по карте');
+    final hint = hasStart
+        ? tr('Коснитесь карты, чтобы выбрать финиш.')
+        : tr(
+            'Первое нажатие на карту — старт, второе — финиш. Или нажмите «Старт от меня».',
+          );
 
-  void _openSearch() {
-    final near = _focusPos ?? ref.read(appControllerProvider).me.pos;
-    showAppSheet<void>(
-      context,
-      title: tr('Поиск на карте'),
-      subtitle: tr('Адреса и места из OpenStreetMap · Nominatim'),
-      builder: (sheetCtx) => _MapSearchSheet(
-        near: near,
-        onPick: (r) {
-          Navigator.of(sheetCtx).pop();
-          setState(() {
-            _searchPin = r;
-            _focusPos = r.pos;
-            _mapEpoch++;
-          });
-        },
-      ),
-    );
-  }
-
-  void _openPrivacySheet() {
-    showAppSheet<void>(
-      context,
-      title: tr('Геолокация'),
-      subtitle: tr('Согласие и видимость'),
-      builder: (sheetCtx) => Consumer(
-        builder: (context, ref, _) {
-          final state = ref.watch(appControllerProvider);
-          final ctrl = ref.read(appControllerProvider.notifier);
-          final s = state.settings;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-               InfoBanner(
-                icon: Icons.cloud_off_rounded,
-                color: AppColors.purple,
-                title: tr('Сервер не подключён — данные не передаются'),
-                text: tr('Геолокация не отправляется на сервер. Координаты нужны только для карты и поиска мест рядом с вами; переключатели ниже управляют отображением на этом устройстве.'),
-              ),
-              const SizedBox(height: 12),
-              SwitchTile(
-                icon: Icons.location_on_rounded,
-                color: AppColors.green,
-                title: tr('Показывать меня на карте'),
-                subtitle: tr('По умолчанию выключено. Ваша точка видна только вам на этом экране.'),
-                value: s.showOnMap,
-                onChanged: (v) {
-                  ctrl.setShowOnMap(v);
-                  showSnack(
-                    context,
-                    v
-                        ? tr('Точка показывается только на этом устройстве')
-                        : tr('Вы скрыты с карты'),
-                  );
-                },
-              ),
-              const SizedBox(height: 8),
-              SwitchTile(
-                icon: Icons.people_alt_rounded,
-                color: AppColors.info,
-                title: tr('Делиться с друзьями'),
-                subtitle: tr('Согласие на обмен позицией с подписанными райдерами. Отправка включится после подключения сервера.'),
-                value: s.shareWithFriends,
-                onChanged: ctrl.setShareWithFriends,
-              ),
-              const SizedBox(height: 8),
-              SwitchTile(
-                icon: Icons.near_me_rounded,
-                color: AppColors.orange,
-                title: tr('Участвовать в поиске «Рядом»'),
-                subtitle:
-                    tr('Показывать райдеров поблизости и находить вас в ответ.'),
-                value: s.nearbyEnabled,
-                onChanged: ctrl.setNearbyEnabled,
-              ),
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.cardHi,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.stroke),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
+        decoration: BoxDecoration(
+          color: AppColors.card.withValues(alpha: 0.97),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: AppColors.stroke),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.alt_route_rounded,
+                  color: AppColors.orange,
+                  size: 19,
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.body(14, weight: FontWeight.w800),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: _clearRoute,
+                  behavior: HitTestBehavior.opaque,
+                  child: const Padding(
+                    padding: EdgeInsets.all(6),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 19,
+                      color: AppColors.textDim,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            if (_routing)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(0, 4, 4, 6),
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.home_outlined,
-                      color: AppColors.green,
-                      size: 20,
+                    const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: AppColors.orange,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            tr('Домашняя точка'),
-                            style: AppText.body(13, weight: FontWeight.w700),
-                          ),
-                          Text(
-                            state.settings.hasHome
-                                ? tr('Скрыта настройками · радиус {0} км', [(s.hideHomeRadiusM / 1000).toStringAsFixed(1)])
-                                : tr('Не задана. Добавьте её в настройках приватности.'),
-                            style: AppText.body(12, color: AppColors.textDim),
-                          ),
-                        ],
+                      child: Text(
+                        tr('Прокладываю маршрут по дорогам…'),
+                        style: AppText.body(
+                          13,
+                          color: AppColors.textDim,
+                          weight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
                 ),
+              )
+            else if (res != null) ...[
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    '${formatKm(res.distanceKm)} · ~${formatMinutes(res.durationMin)}',
+                    style: AppText.body(18, weight: FontWeight.w800),
+                  ),
+                  _RouteBadge(onRoads: res.onRoads),
+                ],
               ),
-              const SizedBox(height: 12),
-              GhostButton(
-                label: tr('Все настройки приватности'),
-                icon: Icons.shield_outlined,
-                onPressed: () {
-                  Navigator.of(sheetCtx).pop();
-                  context.push('/settings/privacy');
-                },
+              if (!res.onRoads)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: _retryRoute,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      minimumSize: const Size(0, 34),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(tr('Повторить по дорогам OSRM')),
+                  ),
+                ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 11,
+                    child: PrimaryButton(
+                      label: _savedRouteId == null
+                          ? tr('Сохранить')
+                          : tr('Открыть'),
+                      icon: Icons.bookmark_add_outlined,
+                      height: 42,
+                      onPressed: () => _saveRoute(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 8,
+                    child: GhostButton(
+                      label: tr('В RIDE'),
+                      icon: Icons.bolt_rounded,
+                      height: 42,
+                      color: AppColors.green,
+                      onPressed: () => _saveRoute(toRide: true),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.only(left: 2, right: 6),
+                child: Text(
+                  tr('Коснитесь карты — новый финиш'),
+                  style: AppText.body(
+                    11,
+                    color: AppColors.textDim,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ] else ...[
+              Padding(
+                padding: const EdgeInsets.only(left: 2, right: 8, top: 2),
+                child: Text(
+                  hint,
+                  style: AppText.body(
+                    12.5,
+                    color: AppColors.textDim,
+                    weight: FontWeight.w600,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 11,
+                    child: GhostButton(
+                      label: tr('Старт от меня'),
+                      icon: Icons.my_location_rounded,
+                      height: 42,
+                      color: AppColors.green,
+                      onPressed: _startFromMe,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 6,
+                    child: GhostButton(
+                      label: tr('Отмена'),
+                      height: 42,
+                      onPressed: _clearRoute,
+                    ),
+                  ),
+                ],
               ),
             ],
-          );
-        },
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RouteBadge extends StatelessWidget {
+  const _RouteBadge({required this.onRoads});
+  final bool onRoads;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = onRoads ? AppColors.green : AppColors.orange;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            onRoads ? Icons.check_circle_rounded : Icons.info_outline_rounded,
+            size: 13,
+            color: color,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            onRoads ? tr('По дорогам OSRM') : tr('По прямой'),
+            style: AppText.body(11, weight: FontWeight.w800, color: color),
+          ),
+        ],
       ),
     );
   }
@@ -795,7 +1523,7 @@ class _NearbyStrip extends ConsumerWidget {
                     tr('Поиск «Рядом» включён (только на этом устройстве)'),
                   );
                 },
-                child:  Text(tr('Включить')),
+                child: Text(tr('Включить')),
               ),
             ],
           ),
@@ -816,7 +1544,10 @@ class _NearbyStrip extends ConsumerWidget {
           ),
           child: Text(
             hiddenByHome > 0
-                ? tr('Райдеры поблизости скрыты правилом домашней зоны ({0}).', [hiddenByHome])
+                ? tr(
+                    'Райдеры поблизости скрыты правилом домашней зоны ({0}).',
+                    [hiddenByHome],
+                  )
                 : tr('Рядом пока никого. Загляните в «Кто катает?»'),
             textAlign: TextAlign.center,
             style: AppText.body(
