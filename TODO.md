@@ -94,6 +94,9 @@
 - [ ] Собственный keystore для подписи release APK/AAB.
 # Текущая работа
 
+- [~] Проверить на телефоне APK `releases/twind-v0.1.0+10-release.apk`: запуск,
+  регистрация, подтверждение e-mail и вход через Supabase.
+
 - [~] Supabase SDK и условная инициализация добавлены; общая авторизация и серверные
   функции отсутствуют, существующие SQL-миграции требуют проверки.
 - [ ] Повторить debug-сборку: OneDrive `AccessDeniedException` в `mergeDebugResources`.

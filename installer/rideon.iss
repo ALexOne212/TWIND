@@ -4,7 +4,7 @@
 
 #define AppName "TWIND"
 #define AppVersion "0.1.0"
-#define AppBuild "9"
+#define AppBuild "10"
 #define AppExe "TwindPhoneInstall.exe"
 
 [Setup]
@@ -14,7 +14,7 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion} (build {#AppBuild})
 AppPublisher=TWIND
 AppComments=Установщик TWIND для Android-телефона: установка по USB или сохранение APK.
-VersionInfoVersion=0.1.0.9
+VersionInfoVersion=0.1.0.10
 VersionInfoCompany=TWIND
 VersionInfoDescription=TWIND setup — Больше, чем дорога.
 VersionInfoProductName=TWIND
@@ -27,7 +27,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 MinVersion=10.0.17763
 OutputDir=build\out
-OutputBaseFilename=TWIND-Setup-0.1.0+9
+OutputBaseFilename=TWIND-Setup-0.1.0+10
 SetupIconFile=..\assets\branding\app_icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName} {#AppVersion}

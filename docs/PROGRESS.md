@@ -577,6 +577,10 @@ anon key, сохранение сессии после перезагрузки,
 - Камера/галерея не подключены: в постах и фото-квестах используются 12 встроенных обложек.
 # 24.12.2026 — начало переработки MAPS/RIDE
 
+Собран release APK `0.1.0+10` с локальным Supabase-конфигом для проверки на телефоне.
+`aapt2`: versionCode 10, пакет `app.rideon.mobile`, launchable activity подтверждены;
+SHA-256 записан в `releases/twind-v0.1.0+10-release.apk.sha256`.
+
 Подготовка бесплатного Supabase: добавлен SDK, необязательная HTTPS-инициализация и
 тесты отсутствующей/ошибочной конфигурации. Analyze, 76 тестов, l10n — успешно;
 debug-сборка упала с `AccessDeniedException` OneDrive в `mergeDebugResources`.

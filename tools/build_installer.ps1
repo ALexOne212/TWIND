@@ -7,7 +7,7 @@
 #   * Inno Setup 6 (ISCC.exe) — https://jrsoftware.org/isdl.php
 #   * Android SDK Platform-Tools (adb.exe + AdbWinApi.dll + AdbWinUsbApi.dll)
 #
-# Output: releases\TWIND-Setup-0.1.0+9.exe (+ .sha256)
+# Output: releases\TWIND-Setup-0.1.0+10.exe (+ .sha256)
 
 param(
     [string]$Iscc = "C:\dev\tools\innosetup\ISCC.exe",
@@ -35,7 +35,7 @@ foreach ($n in @("adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll")) {
     if (-not (Test-Path (Join-Path $AdbDir $n))) { throw "Не найден $n в $AdbDir" }
 }
 
-$apk = Join-Path $root "releases\twind-v0.1.0+9-release.apk"
+$apk = Join-Path $root "releases\twind-v0.1.0+10-release.apk"
 $ico = Join-Path $root "assets\branding\app_icon.ico"
 foreach ($f in @($apk, $ico, (Join-Path $root "installer\RideOnPhoneInstall.cs"), (Join-Path $root "installer\rideon.iss"))) {
     if (-not (Test-Path $f)) { throw "Не найден обязательный файл: $f" }
@@ -66,8 +66,8 @@ New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 & $Iscc (Join-Path $root "installer\rideon.iss")
 if ($LASTEXITCODE -ne 0) { throw "ISCC завершился с кодом $LASTEXITCODE" }
 
-$builtSetup = Join-Path $root "installer\build\out\TWIND-Setup-0.1.0+9.exe"
-$setup = Join-Path $root "releases\TWIND-Setup-0.1.0+9.exe"
+$builtSetup = Join-Path $root "installer\build\out\TWIND-Setup-0.1.0+10.exe"
+$setup = Join-Path $root "releases\TWIND-Setup-0.1.0+10.exe"
 if (-not (Test-Path $builtSetup)) { throw "Установщик не создан: $builtSetup" }
 Copy-Item -LiteralPath $builtSetup -Destination $setup -Force
 $item = Get-Item $setup
