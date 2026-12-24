@@ -1,10 +1,10 @@
 ﻿; TWIND · Inno Setup script for the Windows installer.
 ; Build with tools\build_installer.ps1 (stages build\payload, then calls ISCC.exe).
-; Output: ..\releases\TWIND-Setup-0.1.0+6.exe
+; Output: ..\releases\TWIND-Setup-0.1.0+7.exe
 
 #define AppName "TWIND"
 #define AppVersion "0.1.0"
-#define AppBuild "6"
+#define AppBuild "7"
 #define AppExe "TwindPhoneInstall.exe"
 
 [Setup]
@@ -14,11 +14,11 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion} (build {#AppBuild})
 AppPublisher=TWIND
 AppComments=Установщик TWIND для Android-телефона: установка по USB или сохранение APK.
-VersionInfoVersion=0.1.0.6
+VersionInfoVersion=0.1.0.7
 VersionInfoCompany=TWIND
 VersionInfoDescription=TWIND setup — Больше, чем дорога.
 VersionInfoProductName=TWIND
-VersionInfoProductVersion=0.1.0.6
+VersionInfoProductVersion=0.1.0.7
 DefaultDirName={localappdata}\Programs\TWIND
 DefaultGroupName=TWIND
 DisableProgramGroupPage=yes
@@ -27,7 +27,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 MinVersion=10.0.17763
 OutputDir=build\out
-OutputBaseFilename=TWIND-Setup-0.1.0+6
+OutputBaseFilename=TWIND-Setup-0.1.0+7
 SetupIconFile=..\assets\branding\app_icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName} {#AppVersion}
@@ -46,7 +46,7 @@ Name: "russian"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "desktopicon"; Description: "Создать значок «TWIND — установить на телефон» на рабочем столе"; GroupDescription: "Дополнительно:"; Flags: checkedonce
 
 [Files]
-Source: "..\releases\twind-v0.1.0+6-release.apk"; DestDir: "{app}"; DestName: "twind.apk"; Flags: ignoreversion
+Source: "..\releases\twind-v0.1.0+7-release.apk"; DestDir: "{app}"; DestName: "twind.apk"; Flags: ignoreversion
 Source: "build\payload\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\payload\adb.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "build\payload\AdbWinApi.dll"; DestDir: "{app}"; Flags: ignoreversion
