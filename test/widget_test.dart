@@ -617,6 +617,7 @@ void main() {
     expect(h.state.me.pos.lng, closeTo(fix.lng, 1e-6));
 
     final map = tester.widget<RideMap>(find.byType(RideMap));
+    expect(map.vector, isTrue);
     expect(map.userPos?.lat, closeTo(fix.lat, 1e-6));
     expect(map.userPos?.lng, closeTo(fix.lng, 1e-6));
     expect(map.focus?.lat, closeTo(fix.lat, 1e-6));

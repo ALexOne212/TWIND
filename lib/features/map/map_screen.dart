@@ -770,6 +770,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
         children: [
           Positioned.fill(
             child: RideMap(
+              vector: true,
               markers: markers,
               polylines: polylines,
               // Never draw the "you are here" dot on the default city centre:
@@ -824,7 +825,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                             Text(
                               'TWIND MAPS',
                               style: AppText.display(
-                                20,
+                                15,
                                 weight: FontWeight.w800,
                                 letterSpacing: 0.2,
                               ),
@@ -1178,7 +1179,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
                       ],
                     ),
                   ),
-                  SizedBox(
+                  if (visible.isNotEmpty || hiddenByHome > 0) SizedBox(
                     height: 112,
                     child: _NearbyStrip(
                       riders: visible,

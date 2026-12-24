@@ -1,8 +1,10 @@
 import 'dart:math' as math;
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' as ll;
+import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 
 import '../core/services/places_service.dart';
 import '../core/theme/app_theme.dart';
@@ -205,6 +207,7 @@ class RideMap extends StatefulWidget {
     this.darkTiles = true,
     this.userMarker = 'arrow',
     this.attributionInsets = const EdgeInsets.only(right: 6, bottom: 4),
+    this.vector = false,
   });
 
   final List<RideMarker> markers;
@@ -235,6 +238,7 @@ class RideMap extends StatefulWidget {
   final bool darkTiles;
   final String userMarker;
   final EdgeInsets attributionInsets;
+  final bool vector;
 
   @override
   State<RideMap> createState() => _RideMapState();
@@ -334,6 +338,10 @@ class _RideMapState extends State<RideMap> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.vector && !Platform.environment.containsKey('FLUTTER_TEST') &&
+        (Platform.isAndroid || Platform.isIOS)) {
+      return _VectorRideMap(map: widget);
+    }
     final initial = widget.fitAll
         ? _centerOf(_bounds)
         : _toLatLng(widget.focus ?? widget.userPos ?? kCityCenter);
@@ -484,6 +492,143 @@ class _RideMapState extends State<RideMap> {
 
   ll.LatLng _centerOf(GeoBounds b) =>
       ll.LatLng((b.minLat + b.maxLat) / 2, (b.minLng + b.maxLng) / 2);
+}
+
+/// Native vector basemap with Flutter overlays, retaining the existing marker UI.
+class _VectorRideMap extends StatefulWidget {
+  const _VectorRideMap({required this.map});
+  final RideMap map;
+  @override
+  State<_VectorRideMap> createState() => _VectorRideMapState();
+}
+
+class _VectorRideMapState extends State<_VectorRideMap> {
+  ml.MapLibreMapController? _controller;
+  bool _styleReady = false;
+  bool _projecting = false;
+  bool _projectionPending = false;
+  int _lineRevision = 0;
+  List<math.Point<num>> _positions = [];
+
+  ml.LatLng _latLng(GeoPoint p) => ml.LatLng(p.lat, p.lng);
+  List<GeoPoint> get _points => [
+    ...widget.map.markers.map((m) => m.position),
+    if (widget.map.userPos != null) widget.map.userPos!,
+  ];
+
+  @override
+  void didUpdateWidget(covariant _VectorRideMap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final a = oldWidget.map, b = widget.map;
+    if (a.focus != b.focus || a.focusNonce != b.focusNonce ||
+        a.bounds != b.bounds || a.fitAll != b.fitAll ||
+        (a.userPos == null && b.userPos != null)) {
+      _applyCamera();
+    }
+    if (a.polylines != b.polylines) _drawLines();
+    _projectMarkers();
+  }
+
+  Future<void> _applyCamera() async {
+    final c = _controller;
+    if (c == null) return;
+    final map = widget.map;
+    try {
+      if (map.fitAll && map.bounds != null) {
+        final b = map.bounds!;
+        await c.moveCamera(ml.CameraUpdate.newLatLngBounds(
+          ml.LatLngBounds(southwest: ml.LatLng(b.minLat, b.minLng), northeast: ml.LatLng(b.maxLat, b.maxLng)),
+          left: map.fitPadding.left, right: map.fitPadding.right,
+          top: map.fitPadding.top, bottom: map.fitPadding.bottom,
+        ));
+      } else {
+        await c.moveCamera(ml.CameraUpdate.newLatLngZoom(
+          _latLng(map.focus ?? map.userPos ?? kCityCenter),
+          map.focusZoom.clamp(map.minZoom, map.maxZoom),
+        ));
+      }
+      await _projectMarkers();
+    } catch (_) { /* Native map may still be initialising. */ }
+  }
+
+  Future<void> _drawLines() async {
+    final c = _controller;
+    if (c == null || !_styleReady) return;
+    final revision = ++_lineRevision;
+    try {
+      await c.clearLines();
+      if (revision != _lineRevision || !mounted) return;
+      final options = [for (final line in widget.map.polylines)
+        if (line.points.length >= 2) ml.LineOptions(
+          geometry: line.points.map(_latLng).toList(),
+          lineColor: '#${line.color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
+          lineOpacity: line.color.a,
+          lineWidth: line.width,
+          lineJoin: 'round',
+        )];
+      if (options.isNotEmpty) await c.addLines(options);
+    } catch (_) { /* The style may be changing. */ }
+  }
+
+  Future<void> _projectMarkers() async {
+    final c = _controller;
+    if (c == null || !_styleReady) return;
+    if (_projecting) { _projectionPending = true; return; }
+    _projecting = true;
+    try {
+      do {
+        _projectionPending = false;
+        final positions = await c.toScreenLocationBatch(_points.map(_latLng));
+        if (mounted) setState(() => _positions = positions);
+      } while (_projectionPending && mounted);
+    } catch (_) { /* Projection is retried on camera idle. */ }
+    _projecting = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final map = widget.map;
+    final focus = map.focus ?? map.userPos ?? kCityCenter;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(map.borderRadius),
+      child: Stack(children: [
+        Positioned.fill(child: ml.MapLibreMap(
+          key: ValueKey(map.darkTiles),
+          styleString: map.darkTiles ? 'https://tiles.openfreemap.org/styles/dark' : 'https://tiles.openfreemap.org/styles/positron',
+          initialCameraPosition: ml.CameraPosition(target: _latLng(focus), zoom: map.focusZoom),
+          minMaxZoomPreference: ml.MinMaxZoomPreference(map.minZoom, map.maxZoom),
+          scrollGesturesEnabled: map.interactive,
+          zoomGesturesEnabled: map.interactive,
+          rotateGesturesEnabled: false,
+          tiltGesturesEnabled: false,
+          compassEnabled: false,
+          attributionEnabled: false,
+          onMapCreated: (controller) { _controller = controller; _styleReady = false; },
+          onStyleLoadedCallback: () { _styleReady = true; _applyCamera(); _drawLines(); _projectMarkers(); },
+          onCameraMove: (_) => _projectMarkers(),
+          onCameraIdle: _projectMarkers,
+          onMapClick: (_, point) => map.onTapGeo?.call(GeoPoint(point.latitude, point.longitude)),
+        )),
+        for (var i = 0; i < map.markers.length && i < _positions.length; i++)
+          Positioned(
+            left: _positions[i].x.toDouble() - map.markers[i].width / 2,
+            top: _positions[i].y.toDouble() - map.markers[i].height / 2,
+            width: map.markers[i].width, height: map.markers[i].height,
+            child: GestureDetector(onTap: map.markers[i].onTap, child: Center(child: map.markers[i].child)),
+          ),
+        if (map.userPos != null && _positions.length > map.markers.length)
+          Positioned(
+            left: _positions[map.markers.length].x.toDouble() - 22,
+            top: _positions[map.markers.length].y.toDouble() - 22,
+            child: IgnorePointer(child: _UserDot(marker: map.userMarker)),
+          ),
+        Positioned(right: map.attributionInsets.right, bottom: map.attributionInsets.bottom,
+          child: const DecoratedBox(decoration: BoxDecoration(color: AppColors.card),
+            child: Padding(padding: EdgeInsets.all(4), child: Text('© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles', style: TextStyle(fontSize: 9, color: AppColors.textDim))),
+          )),
+      ]),
+    );
+  }
 }
 
 class _UserDot extends StatefulWidget {
