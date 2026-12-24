@@ -31,6 +31,6 @@ class AppConfig {
   static bool get hasLiveKit => livekitUrl.isNotEmpty;
 
   static String get serverSummary => hasSupabase
-      ? tr('Supabase: ключи сборки заданы, клиент ещё не подключён')
+      ? tr('Supabase: настройки заданы, общение не подключено')
       : tr('Supabase: не подключён');
 }

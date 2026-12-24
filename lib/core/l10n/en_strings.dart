@@ -1,6 +1,8 @@
 // English translations for TWIND. Keys are the Russian source strings
 // (with {0}, {1} placeholders for interpolated values).
 const Map<String, String> enStrings = {
+  'Supabase: настройки заданы, общение не подключено': 'Supabase: configured, messaging not connected',
+  'настройки заданы, общение не подключено': 'configured, messaging not connected',
   'Удалить чат с этого устройства': 'Delete chat from this device',
   'Удалить чат?': 'Delete chat?',
   'Чат и сообщения будут удалены только с этого устройства.': 'The chat and messages will only be deleted from this device.',

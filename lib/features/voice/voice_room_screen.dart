@@ -279,7 +279,7 @@ class VoiceRoomScreen extends ConsumerWidget {
                 title: tr('Подключение эфира'),
                 lines: [
                   tr('LiveKit URL в сборке: {0}.', [AppConfig.hasLiveKit ? tr('задан') : tr('не задан')]),
-                  tr('Supabase в сборке: {0}.', [AppConfig.hasSupabase ? tr('ключи заданы, клиент не подключён') : tr('не подключён')]),
+                  tr('Supabase в сборке: {0}.', [AppConfig.hasSupabase ? tr('настройки заданы, общение не подключено') : tr('не подключён')]),
                   tr('Голосовой клиент LiveKit в коде ещё не подключён, поэтому эфир не запускается даже при заданных ключах.'),
                   tr('Комната «{0}» сохранена на этом устройстве.', [room.title]),
                 ],

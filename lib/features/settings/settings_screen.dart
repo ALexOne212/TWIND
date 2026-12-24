@@ -194,11 +194,9 @@ class SettingsScreen extends ConsumerWidget {
                 LabelValueRow(
                   label: 'Supabase',
                   value: AppConfig.hasSupabase
-                      ? tr('ключи заданы')
+                      ? tr('настройки заданы, общение не подключено')
                       : tr('не подключён'),
-                  valueColor: AppConfig.hasSupabase
-                      ? AppColors.green
-                      : AppColors.textDim,
+                  valueColor: AppColors.textDim,
                 ),
                 LabelValueRow(
                   label: tr('Карта'),
