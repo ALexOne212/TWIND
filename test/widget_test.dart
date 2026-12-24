@@ -195,6 +195,17 @@ class FakeRoutingService extends RoutingService {
 }
 
 void main() {
+  testWidgets('map zoom controls invoke zoom in and zoom out', (tester) async {
+    var zoomIn = 0;
+    var zoomOut = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: MapZoomControls(
+      onZoomIn: () => zoomIn++, onZoomOut: () => zoomOut++,
+    ))));
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.tap(find.byIcon(Icons.remove_rounded));
+    expect(zoomIn, 1);
+    expect(zoomOut, 1);
+  });
   setUp(() => setL10nLanguage('ru'));
 
   testWidgets('onboarding offers sign up and sign in, with no demo entry', (

@@ -1,6 +1,8 @@
 // English translations for TWIND. Keys are the Russian source strings
 // (with {0}, {1} placeholders for interpolated values).
 const Map<String, String> enStrings = {
+  'Приблизить карту': 'Zoom in',
+  'Отдалить карту': 'Zoom out',
   'Не удалось подключиться к аккаунту': 'Could not connect to the account',
   'Сервер недоступен. Попробуйте позже или используйте локальный режим.':
       'Server unavailable. Try later or use offline mode.',

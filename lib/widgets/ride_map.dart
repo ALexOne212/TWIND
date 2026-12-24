@@ -7,6 +7,7 @@ import 'package:latlong2/latlong.dart' as ll;
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 
 import '../core/services/places_service.dart';
+import '../core/l10n/l10n.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/geo.dart';
 import '../data/models.dart';
@@ -208,6 +209,7 @@ class RideMap extends StatefulWidget {
     this.userMarker = 'arrow',
     this.attributionInsets = const EdgeInsets.only(right: 6, bottom: 4),
     this.vector = false,
+    this.showZoomControls = false,
   });
 
   final List<RideMarker> markers;
@@ -239,6 +241,7 @@ class RideMap extends StatefulWidget {
   final String userMarker;
   final EdgeInsets attributionInsets;
   final bool vector;
+  final bool showZoomControls;
 
   @override
   State<RideMap> createState() => _RideMapState();
@@ -622,6 +625,15 @@ class _VectorRideMapState extends State<_VectorRideMap> {
             top: _positions[map.markers.length].y.toDouble() - 22,
             child: IgnorePointer(child: _UserDot(marker: map.userMarker)),
           ),
+        if (map.showZoomControls && map.interactive)
+          Positioned(
+            right: 16,
+            top: 220,
+            child: MapZoomControls(
+              onZoomIn: () => _controller?.animateCamera(ml.CameraUpdate.zoomIn()),
+              onZoomOut: () => _controller?.animateCamera(ml.CameraUpdate.zoomOut()),
+            ),
+          ),
         Positioned(right: map.attributionInsets.right, bottom: map.attributionInsets.bottom,
           child: const DecoratedBox(decoration: BoxDecoration(color: AppColors.card),
             child: Padding(padding: EdgeInsets.all(4), child: Text('© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles', style: TextStyle(fontSize: 9, color: AppColors.textDim))),
@@ -629,6 +641,22 @@ class _VectorRideMapState extends State<_VectorRideMap> {
       ]),
     );
   }
+}
+
+class MapZoomControls extends StatelessWidget {
+  const MapZoomControls({super.key, required this.onZoomIn, required this.onZoomOut});
+  final VoidCallback onZoomIn;
+  final VoidCallback onZoomOut;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.card,
+    borderRadius: BorderRadius.circular(18),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      IconButton(tooltip: tr('Приблизить карту'), onPressed: onZoomIn, icon: const Icon(Icons.add_rounded)),
+      IconButton(tooltip: tr('Отдалить карту'), onPressed: onZoomOut, icon: const Icon(Icons.remove_rounded)),
+    ]),
+  );
 }
 
 class _UserDot extends StatefulWidget {

@@ -771,6 +771,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
           Positioned.fill(
             child: RideMap(
               vector: true,
+              showZoomControls: true,
               markers: markers,
               polylines: polylines,
               // Never draw the "you are here" dot on the default city centre:
