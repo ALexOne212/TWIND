@@ -1,0 +1,54 @@
+name: iOS CI (no codesign)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build iOS without codesign
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Install CocoaPods
+        run: |
+          if [ -f ios/Podfile ]; then
+            cd ios && pod install --repo-update
+          else
+            echo "No Podfile (no iOS plugins yet) — CocoaPods not required at this stage."
+          fi
+
+      - name: Build iOS (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Archive unsigned app bundle
+        run: |
+          cd build/ios/iphoneos
+          zip -r -y Runner-unsigned.zip Runner.app
+
+      - name: Upload unsigned Runner.app
+        uses: actions/upload-artifact@v4
+        with:
+          name: twind-ios-unsigned
+          path: build/ios/iphoneos/Runner-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      # A signed IPA requires an Apple Developer account, certificates and
+      # provisioning profiles stored as GitHub secrets. Add those and use
+      # `flutter build ipa --export-options-plist=ios/ExportOptions.plist`.

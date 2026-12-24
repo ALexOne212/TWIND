@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 480" width="1600" height="480" role="img" aria-label="TWIND">
+  <defs>
+    <linearGradient id="twindOrangeW" x1="100" y1="80" x2="700" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF8A5C"/>
+      <stop offset="0.45" stop-color="#FF5B20"/>
+      <stop offset="1" stop-color="#E8450F"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(60 20) scale(0.43)">
+    <path d="M 138 296 L 338 770 L 512 494 L 686 770 L 886 296"
+          fill="none" stroke="url(#twindOrangeW)" stroke-width="118"
+          stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 238 300 L 392 620" fill="none" stroke="#F5F6F8" stroke-width="22"
+          stroke-linecap="round" opacity="0.92"/>
+    <path d="M 786 300 L 632 620" fill="none" stroke="#F5F6F8" stroke-width="22"
+          stroke-linecap="round" opacity="0.92"/>
+    <path d="M 196 884 H 438" fill="none" stroke="#49E5A5" stroke-width="26" stroke-linecap="round"/>
+    <path d="M 586 884 H 828" fill="none" stroke="#49E5A5" stroke-width="26" stroke-linecap="round"/>
+    <path d="M 490 884 H 534" fill="none" stroke="#49E5A5" stroke-width="26" stroke-linecap="round" opacity="0.45"/>
+  </g>
+
+  <text x="560" y="330" fill="#F5F6F8" font-family="Unbounded, Manrope, sans-serif"
+        font-size="190" font-weight="800" letter-spacing="6">TWIND</text>
+</svg>

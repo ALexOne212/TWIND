@@ -1,0 +1,423 @@
+# TWIND — журнал прогресса
+
+## 24 декабря 2026 · Git, ROADMAP и CHECKLIST
+
+- **Git.** Репозиторий инициализирован (`git init`, ветка `main`), добавлен
+  `.gitattributes` (нормализация переводов строк, бинарные типы). Первый коммит фиксирует
+  состояние `0.1.0+5`. Бинарники `releases/*.apk`/`*.exe` в git не входят (`.gitignore`),
+  контрольные суммы и README — входят. Remote пока не создан.
+- **ROADMAP.md** переписан в главный файл входа: «Пульс» (текущая версия, статус, где
+  остановились, следующий шаг, блокеры), паспорт проекта, структура и ключевые решения,
+  среда и команды, таблица релизов и артефактов, этапы 0–3, журнал сессий, риски, ссылки.
+- **CHECKLIST.md** — операционный чек-лист: `P0` (сделано), `P1` релизный долг, `P2`
+  серверные сервисы, `P3` продукт, `R` релизный чек-лист; статусы `[x]`/`[~]`/`[ ]`/`[!]`,
+  «Пульс» и следующий шаг сверху.
+- **AGENTS.md:** добавлено правило 0 — читать `ROADMAP.md`/`CHECKLIST.md` в начале сессии
+  и обновлять их в конце; уточнены правила о проверках и git (ветка, бинарники, теги).
+- **Проверки:** пользователь подтвердил стабильную работу `0.1.0+5` на телефоне;
+  `flutter analyze` — No issues found (44.4 с); `flutter test` — 61 тест, все прошли;
+  `missing.py` — `keys 1150 literals 1130 missing 0`; SHA-256 в документах совпадают с
+  артефактами; `Lapp/rideon/mobile/MainActivity;` есть в `classes.dex` APK `+5`.
+- **Где остановились / дальше:** выбрать `P3-1` — remote/CI/keystore (`P1-6…P1-8`) или
+  проект Supabase (`P2-1`); по умолчанию P1 → P2.
+
+---
+
+## 23 декабря 2026 · версия 0.1.0+5 (исправлена форма входа/регистрации)
+
+### Причина бага
+
+Пользователь сообщил: на телефоне при вводе логина/пароля (и при регистрации) форма
+«уезжает» вверх и пропадает, ввод начинается заново. В старой `AuthScreen` нижняя
+панель (`bottom:` у `AppPage`) сама добавляла отступ `MediaQuery.viewInsets.bottom`
+(высоту клавиатуры), хотя `Scaffold` с `resizeToAvoidBottomInset: true` уже уменьшал
+экран на ту же высоту. При открытии клавиатуры на панель уходила почти вся высота,
+область формы схлопывалась — поля уезжали вверх/скрывались, выглядело как сброс экрана
+и повторный вход в форму.
+
+### Что сделано
+
+- `lib/features/auth/auth_screen.dart` переписана: поля, кнопка «Создать аккаунт» /
+  «Войти», переключатель режима, баннер ошибки и текст правил находятся внутри одной
+  прокручиваемой формы (`SingleChildScrollView`, `keyboardDismissBehavior.onDrag`),
+  без нижней панели и без ручного отступа под клавиатуру. `resizeToAvoidBottomInset`
+  остаётся `true` (по умолчанию у `AppPage`), поэтому `Scaffold` сам уменьшает высоту,
+  форма прокручивается, контроллеры и введённые данные сохраняются.
+- После первой неудачной попытки включается `AutovalidateMode.onUserInteraction`;
+  ошибка входа показывается под полями в форме, к ней плавно прокручивается
+  `ScrollController`; при отправке клавиатура скрывается (`FocusScope.unfocus`).
+- Кнопка-«глаз» показывает/скрывает пароль; добавлены `AutofillGroup`,
+  `autofillHints` (имя, никнейм, e-mail, новый/текущий пароль), `TextInputAction.next`
+  и `FocusNode` для пароля, `onFieldSubmitted` отправляет форму с клавиатуры.
+- При переключении «Уже есть аккаунт? Войти» / «Нет аккаунта? Создать» фокус
+  снимается, переход — `context.go('/auth/login' | '/auth/register')`, после успеха —
+  `context.go('/feed')`.
+- В `en_strings.dart` добавлены «Показать пароль» → `Show password`,
+  «Скрыть пароль» → `Hide password`; словарь — **1150 записей**, `missing.py`:
+  `keys 1150 literals 1130 missing 0`.
+- В `test/widget_test.dart` добавлены 2 теста с эмуляцией открытой клавиатуры
+  (`tester.view.viewInsets = FakeViewPadding(bottom: 900)`):
+  - регистрация: форма не исчезает, введённые данные сохраняются, кнопка доступна
+    прокруткой и создаёт аккаунт → `/feed` (`Иван Райдер`);
+  - вход с неверным паролем: ошибка «Неверный e-mail или пароль» показана в форме,
+    e-mail не потерян.
+- Версия поднята до `0.1.0+5` (`pubspec.yaml`, `AppConfig.appVersion`,
+  `installer/rideon.iss` — AppBuild 5 / VersionInfo 0.1.0.5, `installer/RideOnPhoneInstall.cs`,
+  `tools/build_installer.ps1`); файлы `+4` удалены из `releases/`.
+
+### Проверки
+
+| Проверка | Результат |
+| --- | --- |
+| `flutter analyze` | **No issues found!** (46.1 с) |
+| `flutter test` | **61 тест, все прошли** (`All tests passed!`) |
+| `flutter build apk --release` (`0.1.0+5`) | успешно: `releases/twind-v0.1.0+5-release.apk` — 65 070 311 байт (62,1 МБ), SHA-256 `15b46cea8828b1d4484bfc2231a98507e9675fd18b8b7b0efa6f65c253535613` |
+| Разбор APK (`aapt2`) | `package name='app.rideon.mobile' versionCode='5' versionName='0.1.0'`, `application-label:'TWIND'`, `launchable-activity: app.rideon.mobile.MainActivity` |
+| `TWIND-Setup-0.1.0+5.exe` | успешно: 27 924 555 байт (26,6 МБ), SHA-256 `ecc6f18cbcc7f6f4db3bf99e5a9d5369d2d1733a02bc8df86042abcaf17c3c35` (пересобран после обновления встроенных `README.md`) |
+| Тихая установка/удаление установщика | установка — код 0, `twind.apk` внутри совпал по SHA-256 с релизным APK; удаление — код 0, каталог удалён |
+| Запуск на реальном Android-устройстве/эмуляторе | **не проверялся** (нет устройства/эмулятора); причина бага подтверждена по коду и воспроизведена в тесте с эмуляцией клавиатуры |
+
+### Замечания по среде (0.1.0+5)
+
+- При пересборке установщика ISCC упал с `EndUpdateResource failed ... (110)` — помогло
+  удаление каталога `installer\build` и повторный запуск `tools\build_installer.ps1`.
+- `flutter build apk --release` в OneDrive-папке снова потребовал `gradlew --stop` и
+  удаления `build\app` (как и в `+4`).
+- `flutter analyze` и `flutter test` из каталога `C:\Users\Lexon\.config\opencode` не
+  находят `pubspec.yaml` — запускать только из корня проекта `...\RIDEON`.
+
+---
+
+## 22 декабря 2026 · версия 0.1.0+4 (готовый продукт без демо)
+
+### Что сделано
+
+- **Удалён весь демо-контент.** `lib/data/seed.dart` удалён; `lib/data/defaults.dart`
+  (`buildInitialState()`) создаёт только локальный профиль `me`, настройки, каталог из
+  4 квестов и 10 достижений (прогресс 0, кроме стартового достижения) и пустые
+  коллекции. Из моделей/контроллера/UI убраны `isDemo`, `demoMode`, `enterDemo`,
+  `resetDemoData`, `DemoBadge`, «демо-режим», демо-симуляция поездки, демо-проверка
+  квеста, «Демо-дом», «В ЭФИРЕ · ДЕМО». Онбординг предлагает только «Создать аккаунт» /
+  «Войти»; регистрация/вход — локальные, пароль хранится хешем с солью.
+- **Локализация RU/EN.** `tr(String ru, [List<Object?>? args])` в
+  `lib/core/l10n/l10n.dart`, английский словарь `lib/core/l10n/en_strings.dart` —
+  **1148 записей** (скрипт `missing.py`: `keys 1148 literals 1128 missing 0`). Все
+  видимые строки в 49 файлах обёрнуты в `tr(...)`; язык-зависимые списки сделаны
+  геттерами; `format.dart` учитывает язык; переключение языка в настройках пересоздаёт
+  поддерево через `KeyedSubtree` без перезапуска. Убраны устаревшие «демо»- и
+  «офлайн»-строки словаря, исправлены переводы (`Лента → Feed`, `Публикация → Post`,
+  «планировщик» → planner и др.).
+- **Реальная карта.** `RideMap` переписан на `flutter_map: ^8.4.0` +
+  `latlong2: ^0.10.1`: тайлы OpenStreetMap/CARTO (тёмная тема), маркеры с явными
+  размерами/выравниванием, полилинии, `MapController`, `MarkerLayer`, `PolylineLayer`,
+  `onTapGeo`, атрибуция OSM/CARTO; API (`RideMap`, `RideMarker`, `RidePolyline`,
+  `GeoBounds`, `MapPin`) сохранён. На карте: реальные POI из `state.places`, поиск
+  Nominatim, кнопка GPS, перецентровка, слои, динамический подзаголовок.
+- **Реальные места.** `PlacesService` (Overpass API: 3 зеркала — `overpass.openstreetmap.fr`,
+  `overpass-api.de`, `maps.mail.ru`; 8 категорий; до 16 мест на категорию; кэш 10 минут;
+  дедупликация in-flight; `User-Agent: TWIND/0.1.0 (app.rideon.mobile)`), рейтинги = 0
+  (нет выдуманных звёзд), адрес/часы/телефон/сайт/кухня/описание из тегов OSM.
+  `PlacesController` (`placesProvider`) грузит места вокруг позиции и публикует их в
+  `AppState.places` через `AppController.setNearbyPlaces` (заменяет `osm_*`, сохраняет
+  пользовательские). Экраны `places_screen.dart` и `place_detail_screen.dart` показывают
+  загрузку/ошибку/повтор и атрибуцию.
+- **Реальная маршрутизация.** `RoutingService` (OSRM `router.project-osrm.org`, до 24
+  точек, кэш, таймаут 16 с, фолбэк `RouteResult.estimate` по прямой). `GeocodingService`
+  (Nominatim, `accept-language` ru/en, viewbox вокруг позиции, таймаут 15 с).
+  `AppController.createRoute` принимает `distanceKm`/`durationMin`. Конструктор
+  маршрутов запрашивает дорожную геометрию кнопкой и автоматически при сохранении,
+  «Удиви меня» — асинхронно привязывает к дорогам, помощник поездок — OSRM по дням,
+  планировщик работает без сохранённых маршрутов. Статус «по дорогам / по прямой».
+- **Честные статусы сервисов.** Supabase, LiveKit, push, серверный ИИ — «не подключено»
+  (нужны ключи/проект); опциональная конфигурация через `--dart-define` сохранена.
+- **Исправления UI/моделей по тестам.**
+  - `TagPill` — `Flexible` + `ellipsis`; онбординг — `Expanded`/`Align` вместо `Spacer`
+    (устранён overflow 21 px).
+  - Маркеры `RideMap` — фиксированные боксы 64×64 и `Align` внутри (устранён overflow
+    15 px в `MapPin`).
+  - `Chat`, `Meeting`, `VoiceRoom` — изменяемые списки по умолчанию вместо `const []`
+    (исправлено `Cannot add to an unmodifiable list`).
+- **Тесты переписаны** под чистое состояние: `test/controller_test.dart`,
+  `test/logic_test.dart` (+ группа `localization`), `test/widget_test.dart`
+  (онбординг без демо-входа, регистрация через UI, 10 вкладок, все вторичные маршруты на
+  пустом состоянии, редактирование профиля, уведомления, приватность/маска дома,
+  переключение RU/EN).
+- **Версия и релизы.** `pubspec.yaml` — `0.1.0+4` (`versionCode 4`),
+  `AppConfig.appVersion`, сценарий Inno Setup и скрипт установщика обновлены. Старые
+  файлы `+3` удалены из `releases/`.
+
+### Проверки
+
+| Проверка | Результат |
+| --- | --- |
+| `flutter analyze` | **No issues found!** |
+| `flutter test` | **59 тестов, все прошли** (`All tests passed!`) |
+| `flutter build apk --release` (`0.1.0+4`) | успешно: `releases/twind-v0.1.0+4-release.apk` — 65 004 779 байт (62,0 МБ), SHA-256 `bdfa40ee95f563ea991749525d6f751b0d1d2f5094596c6edb535db739300eaf` |
+| Разбор APK (`aapt2` + `dexdump`) | `package name='app.rideon.mobile' versionCode='4' versionName='0.1.0'`, `application-label:'TWIND'`, `launchable-activity: app.rideon.mobile.MainActivity`, класс `Lapp/rideon/mobile/MainActivity;` в `classes.dex`, ABI arm64-v8a/armeabi-v7a/x86_64, minSdk 24, targetSdk 36 |
+| `TWIND-Setup-0.1.0+4.exe` (Inno Setup 6.7.3 + `csc.exe`) | успешно: 27 914 896 байт (26,6 МБ), SHA-256 `9baeb1e944f903c86cd9251422058335e9a3f944161e653b2b44ac71e426243c` |
+| Тихая установка/удаление установщика | установка — код 0, `twind.apk` внутри совпал по SHA-256 с релизным APK; удаление — код 0, каталог удалён |
+| Живые запросы сервисов из среды разработки | Nominatim `search` — 200; OSRM `route/v1/driving` — 200; Overpass `overpass.openstreetmap.fr` — 200 (данные по Москве); fallback `overpass-api.de` — 502, `maps.mail.ru` — таймаут (поэтому они запасные) |
+| Запуск на реальном Android-устройстве/эмуляторе | **не проверялся** (нет устройства/эмулятора) |
+
+### Замечания по среде
+
+- Сборка APK снова упала на удалении `build\app\intermediates\flutter\release\native_assets`
+  (блокировка файлов в OneDrive-папке); помогло `gradlew --stop`, удаление `build\app` и
+  пересборка.
+- `C:\dev\tools\innosetup` отсутствовал при пересборке — Inno Setup 6.7.3 переустановлен
+  через `winget install --id JRSoftware.InnoSetup --location C:\dev\tools\innosetup`.
+
+### Известные ограничения
+
+- Запуск на устройстве не проверен; release APK подписан отладочным ключом.
+- Supabase, LiveKit, push, серверный ИИ не подключены — только честные статусы и
+  опциональные `--dart-define`.
+- Публичные Overpass/OSRM/Nominatim могут быть недоступны или ограничивать частоту
+  запросов; приложение показывает ошибку/повтор или рассчитывает маршрут по прямой.
+- Камера/галерея не подключены; iOS IPA требует macOS + Xcode.
+
+## 21 декабря 2026 · версия 0.1.0+3 (TWIND)
+
+### Что сделано
+
+- **Брендинг.** `RIDEON → TWIND` в 32 Dart-файлах, `AndroidManifest.xml` (`android:label`),
+  `ios/Runner/Info.plist` (`CFBundleDisplayName`/`CFBundleName`), установщике Windows.
+  `package`/`applicationId`/`namespace` и имя БД `rideon.db` не менялись.
+- **Названия разделов.** `TWIND HOME`, `TWIND MAPS`, `TWIND QUEST`, `TWIND VOICE`,
+  `TWIND GARAGE`, `TWIND CREW`, `TWIND CLUBS`, `TWIND WAVE`, `TWIND RIDE`,
+  `TWIND PROFILE`, а также `TWIND POINTS`, `TWIND MUSIC`, `TWIND EVENTS`, `TWIND SOS`,
+  `TWIND PRO`, `TWIND RECAP`, `TWIND AI`. В `music_library.dart` и `music_screen.dart`
+  `TWIND Sound` заменён на `TWIND MUSIC`.
+- **Логотип.** Оригинальная векторная марка TWIND (`_TwindMarkPainter`: «W» из двух
+  штрихов + пунктир дороги) рисуется кодом в `AppLogo`; PNG-ассеты больше не нужны
+  в рантайме. Исходники логотипа и иконки — в `assets/branding/`.
+- **Исправление регистрации.**
+  - Причина «отката»: онбординг и переключатель «Вход/Регистрация» использовали
+    `pushReplacement`, поэтому регистрация не открывалась/закрывалась сразу.
+  - Решение: переходы через `context.go('/auth/register')` и `context.go('/auth/login')`;
+    онбординг — явные кнопки «Создать аккаунт» / «Войти» / «Попробовать без регистрации».
+  - Покрыто виджет-тестом: 4 поля, переключение режимов, успешная регистрация → `/feed`.
+- **Карта (`ride_map.dart`).**
+  - Причина: первичная трансформация/размеры не были готовы к первому кадру
+    `InteractiveViewer`, отсутствовали проверки финитности размеров и клампинг фокуса.
+  - Решение: синхронная первичная инициализация до создания `InteractiveViewer`,
+    post-frame refit при изменении размера/`focus`/`userPos`/`minZoom`, защита от
+    нефинитных и неположительных размеров, клампинг фокуса, фон через `ColoredBox`.
+- **Строгий деловой интерфейс.**
+  - Уменьшены радиусы, тени, размеры кнопок; `GlassPanel` без `BackdropFilter`.
+  - `CoverImage` переписан как плоский векторный паттерн (`_CoverPatternPainter`),
+    без `Image.asset`; `assets/photos/` и `assets/branding/` исключены из `pubspec.yaml`
+    (в рантайме не используются), это уменьшило APK примерно на 3,2 МБ.
+  - `PostCard`: удалён крупный блок `AspectRatio(4/5)` с обложкой, оставлена компактная
+    строка места.
+  - Профиль: убран hero-блок 148 px с обложкой, оставлена строгая карточка с бейджем
+    `TWIND`.
+  - Онбординг переписан без изображений: заголовок, 4 строки возможностей, кнопки.
+- **10 основных экранов и плавные переходы.**
+  - `ShellRoute` с 10 вкладками: `/feed`, `/map`, `/ride`, `/quests`, `/voice`, `/garage`,
+    `/who-rides`, `/clubs`, `/music`, `/profile`; вторичные маршруты — вне shell.
+  - `AppShell`: двухрядный док 5×2 на телефоне, боковой рейл на ширине ≥ 840 px,
+    плавное переключение — `_AnimatedContent` (fade + сдвиг) поверх одного
+    `navigator-child` без дублирования `GlobalKey`.
+- **Заставка и иконки платформ.** Новый логотип TWIND также применён к `android/.../launch_logo.png`,
+  всем 19 размерам `ios/.../AppIcon.appiconset` и `LaunchImage` 1x/2x/3x (раньше оставалась
+  старая «R»-иконка RIDEON). `tools/generate_assets.py` обновлён: `make_icon`/`make_splash`
+  теперь рисуют марку TWIND, а не «R».
+- **Тесты.** `test/widget_test.dart`: 8 тестов (10 вкладок дока, вход, полный сценарий
+  регистрации, вторичные маршруты, пустые состояния, редактирование профиля,
+  уведомления, приватность). Итого с `logic_test.dart` и `controller_test.dart` — 50.
+
+### Проверки
+
+| Проверка | Результат |
+| --- | --- |
+| `flutter analyze` | **No issues found!** |
+| `flutter test` | **50 тестов, все прошли** (`All tests passed!`) |
+| `flutter build apk --release` (`0.1.0+3`) | успешно: 62 049 482 байт (59,2 МБ), SHA-256 `6eda891c11855d899e2f57fc309d0269b4453570737463d1d5700f207ebfb097` |
+| Разбор APK (`aapt` + `classes.dex`) | `versionCode='3'`, `versionName='0.1.0'`, `application-label:'TWIND'`, `launchable-activity: app.rideon.mobile.MainActivity`, класс `Lapp/rideon/mobile/MainActivity;` присутствует |
+| `TWIND-Setup-0.1.0+3.exe` (Inno Setup 6.7.3 + `csc.exe`) | успешно: 27 019 156 байт (25,8 МБ), SHA-256 `47b1bd5f1aa2acfb06986c8edcc8052477cd8e2ef5b4b5605688df52b675bb15` |
+| Визуальные golden-скриншоты (`test/previews/`, временный тест) | сняты 12 экранов (onboarding, register, home, maps, ride, quest, voice, garage, crew, clubs, wave, profile), просмотрены; временные тест и папка удалены |
+| Запуск на реальном Android-устройстве | **не проверялся** (нет подключённого устройства/эмулятора) |
+
+### Замечания по среде
+
+- Сборка APK сначала падала с `AccessDeniedException` на удалении старых каталогов
+  `build/app/intermediates` (блокировка файлов в OneDrive-папке) — помогло удаление
+  `build/app` и пересборка; код приложения тут ни при чём.
+- Inno Setup 6.7.3 переустановлен в `C:\dev\tools\innosetup` через
+  `winget install JRSoftware.InnoSetup`.
+- Файлы `RIDEON-Setup-0.1.0+2.exe` и `rideon-v0.1.0+2-release.apk` удалены из `releases/`
+  как устаревшие.
+
+## 20 декабря 2026 · версия 0.1.0+2 и веб-админка
+
+> Раздел сохранён как история; актуальные артефакты — `0.1.0+5` (см. выше).
+
+### Исправление запуска на Android
+
+- **Причина:** в `0.1.0+1` `MainActivity` была объявлена в пакете `app.rideon.rideon`
+  (`android/app/src/main/kotlin/app/rideon/rideon/MainActivity.kt`), а
+  `applicationId`/`namespace` и манифест (`android:name=".MainActivity"`) — в
+  `app.rideon.mobile`. Лаунчер открывал `app.rideon.mobile.MainActivity`, которой не
+  существовало, поэтому приложение не запускалось. Разбор APK `+1` подтвердил:
+  `launchable-activity: name='app.rideon.mobile.MainActivity'`, а в `classes.dex`
+  класса `app.rideon.mobile.MainActivity` не было (был только `app.rideon.rideon.MainActivity`).
+- **Исправлено:** `MainActivity.kt` перенесён в
+  `android/app/src/main/kotlin/app/rideon/mobile/MainActivity.kt` (`package app.rideon.mobile`),
+  `pubspec.yaml` — `0.1.0+2` (`versionCode 2`).
+- **Проверка APK `+2`** (`aapt2`, `dexdump`, `apksigner`):
+  `launchable-activity: app.rideon.mobile.MainActivity`, `classes.dex` содержит
+  `Lapp/rideon/mobile/MainActivity;`, ABI arm64-v8a/armeabi-v7a/x86_64,
+  minSdk 24 / targetSdk 36, подпись — Android Debug (`CN=Android Debug`).
+- **Честно:** на реальном телефоне/эмуляторе запуск не проверялся — устройства нет,
+  аппаратная виртуализация (`VirtualizationFirmwareEnabled`) = False, AVD не создан.
+  Проверки — статические (сборка, тесты, разбор APK).
+- Пересобран установщик: `RIDEON-Setup-0.1.0+2.exe` (Inno Setup 6.7.3 + `csc.exe`;
+  временный OutputDir `installer/build/out`, затем копирование в `releases/`). Файлы `+1`
+  удалены из `releases/`.
+
+### Веб-админка (`admin/`)
+
+- Статическая панель без сборки: `index.html`, `styles.css`, `api.js`, `app.js`,
+  `assets/` (шрифты, иконка), `README.md`, `tests/mock-supabase.js`, `tests/e2e.js`.
+- Вход через Supabase Auth (`/auth/v1/token?grant_type=password`) по Project URL +
+  **anon key** + e-mail/пароль сотрудника; сессия в `sessionStorage`, refresh-токен при
+  истечении; `admin_me()` → не-сотруднику вход запрещён с показом SQL для выдачи роли.
+- Разделы: Дашборд, Жалобы (фильтры, взять в работу / принять меры / отклонить /
+  переоткрыть, комментарий модератора; для поста/комментария «принять меры» удаляет
+  объект), Райдеры (поиск, блок/разблокировка с причиной, ручной XP — только `admin`),
+  Контент (посты/комментарии, удаление), Сообщества (клубы, места, помощь, голосовые
+  комнаты), Журнал, Настройки.
+- Серверная часть: `supabase/migrations/0002_admin.sql` — таблицы `admin_users`,
+  `admin_audit_log`, поля блокировки в `profiles`, `is_staff()`/`is_admin()`,
+  RPC `admin_*`, RLS/гранты. Порядок исправлен: функции создаются до политик, которые
+  на них ссылаются. **Миграция не применялась к живому Supabase** — черновик.
+
+### Проверки
+
+| Проверка | Результат |
+| --- | --- |
+| `flutter analyze` (после смены версии/пакета Kotlin) | см. актуальный прогон ниже |
+| `flutter test` | **49 тестов, все прошли** |
+| `flutter build apk --release` (`0.1.0+2`) | успешно, 65 246 532 байт (62,2 МБ), SHA-256 `1d0c868270548ea54c8fdd57c888c3516517145aa029960fa66b3d72668f5968` |
+| `RIDEON-Setup-0.1.0+2.exe` | 29 966 789 байт (28,6 МБ), SHA-256 `8a72a49b074cd55b9966cc5363c33a6bfb3cc7adb3db87394d067f7bc41ae54d` |
+| Тихая установка/удаление установщика | код 0; установленный `rideon.apk` совпал по SHA-256 с релизным; помощник запускается, окно закрывается штатно |
+| `node --check admin/api.js admin/app.js admin/tests/*.js` | без ошибок |
+| E2E админки (headless Edge + mock Supabase, `admin/tests/e2e.js`) | **21 проверка пройдена**, ошибок JS нет |
+| Админка на живом Supabase | **не проверялось** (проект не создан) |
+
+E2E покрывает: валидацию полей, неверный пароль, отказ не-сотруднику с SQL, вход
+`admin` и `moderator`, дашборд/счётчики/бейдж жалоб, удаление поста из жалобы,
+отклонение и переоткрытие жалобы, поиск/блокировку/XP райдера, удаление постов,
+комментариев, клуба, места, заявки помощи и голосовой комнаты, журнал, маскировку
+anon key, сохранение сессии после перезагрузки, отказ сервера `ADMIN_REQUIRED` для
+модератора, выход, мобильный экран 390px и отсутствие XSS.
+
+## 20 декабря 2026 · версия 0.1.0+1 (заменена на 0.1.0+2)
+
+> Файлы `+1` удалены как не запускавшиеся на Android; актуальные артефакты — в разделе
+> выше. Ниже сохранена история первой сборки.
+
+### Среда
+
+- Windows 11, PowerShell 5.1 (ru-RU).
+- Установлено и проверено:
+  - Flutter 3.50.3 / Dart 3.14.3 — `C:\dev\sdk\flutter`;
+  - OpenJDK 17.0.21.1 — `C:\dev\tools\jdk17\jdk-17.0.21.1+2`;
+  - Android SDK — `C:\dev\sdk\android` (platform-tools, platforms android-35/36, build-tools 36.0.0, NDK r28c, licenses приняты);
+  - переменные окружения `JAVA_HOME`, `ANDROID_HOME`, `ANDROID_SDK_ROOT`, `PATH` настроены.
+- Chrome/Visual Studio отсутствуют — для Android/iOS-сборки не требуются.
+- Gradle 9.5.0 wrapper закэширован; плагины Android Gradle 9.1.1 / Kotlin 2.4.10 скачаны при первой сборке.
+
+### Сделано
+
+1. **Проект и документы.** Структура `lib/core|data|state|features|widgets`, `test/`, `supabase/`,
+   `docs/`, `releases/`, `tools/`. Написаны `AGENTS.md`, `ROADMAP.md`, `TODO.md`, этот журнал,
+   `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/RELEASE_NOTES.md`, `releases/README.md`.
+2. **Ассеты.** 12 оригинальных обложек (`assets/photos/cover_01..12.jpg`), 3 инструментальных
+   трека WAV, иконка 1024/512, сплэш 1152, шрифты Manrope / Unbounded / JetBrains Mono.
+   Скрипты генерации — `tools/generate_assets.py`, `tools/generate_music.py`.
+3. **Дизайн-система.** `AppColors`, `AppText.display/body/mono`, тема Material 3, стеклянные
+   поверхности, тёмный статус-бар, переходы FadeForwards.
+4. **Данные.** Модели с JSON-сериализацией, SQLite-хранилище документов (`docs`), репозиторий с
+   очередью записи, полный демо-сид (10 райдеров, 8 постов, 8 мест, 7 маршрутов, 6 поездок,
+   4 клуба, 6 чатов, 3 голосовые комнаты, квесты, достижения, гараж, помощь, встречи,
+   уведомления).
+5. **Логика.** `AppController` (Riverpod `Notifier`): auth/демо, профиль, лента, реакции,
+   комментарии, подписки, поездки, GPS-запись, маршруты и «Удиви меня», гараж и обслуживание,
+   квесты (включая фото с остановкой и геозоной), достижения/XP, клубы, чаты, голосовые комнаты,
+   музыка, помощь, встречи, уведомления, жалобы, приватность и дом.
+6. **Экраны (38 маршрутов).** Онбординг, вход/регистрация, лента, пост, композер, «Кто катает?»,
+   карта, RIDE MODE, поездка, статистика, маршруты (список/детали/создание/«Удиви меня»), места,
+   гараж, мотоцикл, квесты, достижения, клубы, клуб, чаты, чат, голосовые комнаты, комната,
+   музыка, помощь (список/создание/детали), помощник, уведомления, настройки, приватность,
+   профиль, редактирование профиля, профиль райдера, модалка жалобы.
+7. **Платформы.**
+   - Android: `applicationId`/`namespace` `app.rideon.mobile`, разрешения геолокации и интернета,
+     иконки mdpi…xxxhdpi, тёмный сплэш, `values-v31` splash screen.
+   - iOS: bundle id `app.rideon.mobile`, `CFBundleDisplayName RIDEON`, описания разрешений,
+     19 иконок AppIcon, LaunchImage 1x/2x/3x, тёмный LaunchScreen.
+8. **Серверный черновик.** `supabase/migrations/0001_init.sql` (PostGIS, 35 таблиц, RLS + 85 политик, XP-леджер,
+   RPC `update_my_location`, `stop_sharing_location`, `nearby_riders`, `set_my_home`,
+   `clear_my_home`, `masked_home`, `submit_photo_quest`), `supabase/config.toml`,
+   `supabase/functions/trip-assistant/index.ts` (Deno, без секретов), `supabase/README.md`,
+   `env/example.json`.
+9. **CI.** `.github/workflows/android.yml` (format check, analyze, test, release APK + SHA-256),
+   `.github/workflows/ios.yml` (macOS, `flutter build ios --release --no-codesign`, архив).
+10. **Тесты.** 49 тестов: чистая логика, сценарии контроллера, виджет-смоук всех маршрутов,
+    пустые состояния, форма профиля, уведомления, приватность и маска дома.
+
+### Проверки (фактические результаты)
+
+| Команда | Результат |
+| --- | --- |
+| `flutter analyze` | **No issues found!** (0 ошибок, 0 предупреждений, 0 info; deprecated-импорт Material намеренно подавлен в `analysis_options.yaml`) |
+| `flutter test` | **49 тестов, все прошли** (`All tests passed!`) |
+| `dart format lib test` | 66 файлов, форматирование применено |
+| `flutter analyze` (актуальный прогон после `+2`) | **No issues found!** |
+| `flutter test` (актуальный прогон после `+2`) | **49 тестов, все прошли** (`All tests passed!`) |
+| `flutter build apk --release` (`+1`) | успешно: `app-release.apk` 65 004 542 байт (62,0 МБ), подпись — Android Debug; **не запускался на Android** (см. раздел выше) |
+| `flutter build apk --release` (`+2`) | успешно: 65 246 532 байт (62,2 МБ); `launchable-activity` и класс в `classes.dex` проверены |
+
+### Найденные и исправленные проблемы
+
+- Переполнение `Row` в карточке клуба и строке уведомления на узком экране — заменено на
+  `Expanded`/`Wrap`; добавлены виджет-тесты на телефонном вьюпорте 430×932.
+- Шапка композера поста переполнялась — имя и подпись обёрнуты в `Expanded` с `ellipsis`.
+- Тесты контроллера: инициализация notifier до вызова методов, корректные параметры
+  `createHelp`, `submitReport`, однократные награды за обслуживание и отклик на помощь,
+  порядок уведомлений при поездке.
+- `sendMessage` теперь реально начисляет +1 XP (ранее `Xp.chatMessage` не использовался).
+- `AppRepository.load()` ждёт очередь записи, чтобы чтение сразу после действия было
+  консистентным.
+
+### Артефакты
+
+- Проект: `C:\Users\Lexon\OneDrive\Desktop\RIDEON` (перенесён с `C:\Users\Lexon\rideon`
+  20.12.2026; временные каталоги сборки `build/`, `.dart_tool/`, `android/.gradle` удалены
+  перед переносом, чтобы не синхронизировать 1 ГБ кэша через OneDrive; `flutter pub get`
+  и `flutter analyze` в новой папке прошли без замечаний).
+- APK: `releases/rideon-v0.1.0+1-release.apk` — 65 004 542 байт (62,0 МБ),
+  SHA-256 `f7605ee8514fed2c1ab8ce515e31c26d809636debaa952658ede8688ecbbce8f`
+  (контрольная сумма также в `releases/rideon-v0.1.0+1-release.apk.sha256`).
+- Установщик для Windows: `releases/RIDEON-Setup-0.1.0.exe` — 29 732 056 байт (28,4 МБ),
+  SHA-256 `f664627fa33f3b95b7d560c1de6b69236ba80248227227e9fd4b21c234c0f349`
+  (собран Inno Setup 6.7.3 + `csc.exe`; исходники — `installer/`, сборка —
+  `tools/build_installer.ps1`).
+  - Проверено: тихая установка (`/VERYSILENT`) в тестовый каталог — код 0, все файлы
+    на месте; запуск `RideOnPhoneInstall.exe` — окно открывается и закрывается без
+    ошибок, `adb kill-server` при выходе; тихое удаление — каталог удалён полностью.
+  - С реальным Android-телефоном установка по USB не проверялась (телефон не был
+    подключён к сборочной машине).
+- iOS: проект подготовлен; сборка IPA на Windows невозможна, CI-workflow готов.
+
+### Известные ограничения (честно)
+
+- Нет подключённого сервера: Supabase/Auth/Storage/Realtime, MapLibre, LiveKit, push и ИИ —
+  черновики или конфигурация. Все соответствующие экраны показывают честный статус.
+- Голосовые комнаты не передают звук, комнаты не становятся live.
+- Сообщения в чатах не доставляются другим людям, хранятся только на устройстве.
+- Жалобы сохраняются локально (`local_pending`), очередь модерации отсутствует.
+- Release APK подписан **отладочным ключом** — для публикации нужен собственный keystore.
+- iOS IPA требует macOS + Xcode + сертификат Apple Developer.
+- Камера/галерея не подключены: в постах и фото-квестах используются 12 встроенных обложек.

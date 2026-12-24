@@ -1,0 +1,79 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test-and-build:
+    name: Analyze, test, release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      ENV_LOCAL_JSON: ${{ secrets.ENV_LOCAL_JSON }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Verify formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Test
+        run: flutter test
+
+      # Server keys are optional for the offline demo build.
+      # To build against a configured backend, add a repository secret
+      # ENV_LOCAL_JSON (same shape as env/example.json) and the step below
+      # will write env/local.json before building.
+      - name: Write build config from secret (optional)
+        if: env.ENV_LOCAL_JSON != ''
+        shell: bash
+        run: printf '%s' "$ENV_LOCAL_JSON" > env/local.json
+
+      - name: Build release APK
+        shell: bash
+        run: |
+          if [ -f env/local.json ]; then
+            flutter build apk --release --dart-define-from-file=env/local.json
+          else
+            flutter build apk --release
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: twind-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Write checksum
+        shell: bash
+        run: sha256sum build/app/outputs/flutter-apk/app-release.apk | tee app-release.apk.sha256
+
+      - name: Upload checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: twind-release-apk-sha256
+          path: app-release.apk.sha256

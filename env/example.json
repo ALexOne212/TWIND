@@ -1,0 +1,6 @@
+{
+  "SUPABASE_URL": "https://<project-ref>.supabase.co",
+  "SUPABASE_ANON_KEY": "<anon-public-key>",
+  "MAPLIBRE_STYLE_URL": "https://<your-map-provider>/style.json",
+  "LIVEKIT_URL": "wss://<your-livekit-host>"
+}

@@ -1,0 +1,24 @@
+# Line endings: LF in git and in the working tree; Windows scripts stay CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary assets — never try to diff/merge as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.ttf binary
+*.otf binary
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.jar binary
+*.exe binary
+*.apk binary
+*.aab binary
+*.so binary
+*.dll binary

@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>RIDEON · Админ-панель</title>
+  <link rel="icon" type="image/png" href="assets/app_icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Иконки (векторные, без эмодзи) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <defs>
+      <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></symbol>
+      <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></symbol>
+      <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+      <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+      <symbol id="i-pin" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+      <symbol id="i-buoy" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><line x1="4.93" y1="4.93" x2="9.17" y2="9.17"/><line x1="14.83" y1="9.17" x2="19.07" y2="4.93"/><line x1="14.83" y1="14.83" x2="19.07" y2="19.07"/><line x1="9.17" y1="14.83" x2="4.93" y2="19.07"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></symbol>
+      <symbol id="i-sliders" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></symbol>
+      <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></symbol>
+      <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+      <symbol id="i-external" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+    </defs>
+  </svg>
+
+  <div id="boot" class="boot">
+    <div class="boot-inner">
+      <div class="spinner"></div>
+      <div class="muted">Загрузка панели RIDEON…</div>
+    </div>
+  </div>
+
+  <!-- ====================== ВХОД ====================== -->
+  <section id="login-view" class="login-view hidden">
+    <div class="login-hero">
+      <div class="login-logo">
+        <div class="brand-mark"><img src="assets/app_icon.png" alt="RIDEON"></div>
+        <div>
+          <div class="brand-word">RIDEON</div>
+          <div class="brand-sub">Больше, чем дорога.</div>
+        </div>
+      </div>
+      <div>
+        <div class="hero-kicker"><svg width="13" height="13"><use href="#i-shield"/></svg> Панель управления сообществом</div>
+        <h1 class="hero-title">Порядок в сообществе — <span>в ваших руках.</span></h1>
+        <p class="hero-text">Закрытый кабинет для команды RIDEON: жалобы, райдеры, посты и журнал действий. Доступ выдаёт только сервер Supabase — ключи администратора в панели не хранятся.</p>
+        <ul class="hero-features">
+          <li><span class="ico-wrap"><svg width="17" height="17"><use href="#i-flag"/></svg></span><div><strong>Очередь жалоб</strong><span>Взять в работу, принять меры, отклонить — с записью в журнал.</span></div></li>
+          <li><span class="ico-wrap"><svg width="17" height="17"><use href="#i-users"/></svg></span><div><strong>Райдеры</strong><span>Блокировка с причиной и ручная корректировка XP (роль admin).</span></div></li>
+          <li><span class="ico-wrap"><svg width="17" height="17"><use href="#i-image"/></svg></span><div><strong>Контент и сообщества</strong><span>Посты, комментарии, клубы, места, заявки помощи, голосовые комнаты.</span></div></li>
+          <li><span class="ico-wrap"><svg width="17" height="17"><use href="#i-list"/></svg></span><div><strong>Журнал действий</strong><span>Каждое действие сотрудника фиксируется на сервере.</span></div></li>
+        </ul>
+      </div>
+      <div class="hero-foot">RIDEON не является экстренной службой. Панель использует только публичный anon key и вашу учётную запись сотрудника.</div>
+    </div>
+
+    <div class="login-panel">
+      <form id="login-form" class="login-card" autocomplete="on" novalidate>
+        <h2>Вход для сотрудников</h2>
+        <p class="lead">Укажите данные проекта Supabase и войдите под своей учётной записью из раздела Authentication → Users.</p>
+        <div id="login-alert" class="alert alert-error hidden" role="alert"></div>
+        <div class="form-row">
+          <label for="in-url">Project URL</label>
+          <input id="in-url" class="input" name="url" type="url" inputmode="url" placeholder="https://ваш-проект.supabase.co" autocomplete="url" spellcheck="false" required>
+        </div>
+        <div class="form-row">
+          <label for="in-key">anon key (публичный ключ проекта)</label>
+          <input id="in-key" class="input mono" name="anonKey" type="text" placeholder="eyJhbGciOi… или sb_publishable_…" autocomplete="off" spellcheck="false" required>
+          <span class="field-hint">Project Settings → API Keys → anon / publishable. Это публичный ключ, не service_role.</span>
+        </div>
+        <div class="form-row">
+          <label for="in-email">E-mail сотрудника</label>
+          <input id="in-email" class="input" name="email" type="email" placeholder="you@example.com" autocomplete="username" spellcheck="false" required>
+        </div>
+        <div class="form-row">
+          <label for="in-pass">Пароль</label>
+          <input id="in-pass" class="input" name="password" type="password" placeholder="••••••••" autocomplete="current-password" required>
+        </div>
+        <button id="btn-login" class="btn btn-primary btn-lg btn-block" type="submit">
+          <span>Войти в панель</span>
+          <svg width="17" height="17"><use href="#i-logout"/></svg>
+        </button>
+        <details class="login-help">
+          <summary>Где взять URL, anon key и как выдать себе доступ?</summary>
+          <ol>
+            <li>Создайте проект на supabase.com (есть бесплатный тариф) и примените миграции <code>supabase/migrations/0001_init.sql</code> и <code>0002_admin.sql</code>.</li>
+            <li>Project URL и anon key — в <code>Project Settings → API</code>.</li>
+            <li>Создайте себя в <code>Authentication → Users → Add user</code> (включите Auto Confirm).</li>
+            <li>В <code>SQL Editor</code> выполните:
+              <br><code>insert into public.admin_users (user_id, role) select id, 'admin' from auth.users where email = 'you@example.com';</code>
+            </li>
+            <li>Войдите здесь. Подробная инструкция — в <code>admin/README.md</code>.</li>
+          </ol>
+        </details>
+      </form>
+    </div>
+  </section>
+
+  <!-- ====================== ПАНЕЛЬ ====================== -->
+  <div id="app-view" class="app-view hidden">
+    <aside class="sidebar">
+      <div class="side-brand">
+        <div class="brand-mark"><img src="assets/app_icon.png" alt=""></div>
+        <div class="brand-text">
+          <div class="brand-word">RIDEON</div>
+          <div class="brand-sub">Админ-панель</div>
+        </div>
+      </div>
+      <nav class="side-nav" aria-label="Разделы">
+        <div class="nav-label">Обзор</div>
+        <button class="nav-item" data-nav="overview" type="button"><svg width="18" height="18"><use href="#i-grid"/></svg><span class="nav-text">Дашборд</span></button>
+        <button class="nav-item" data-nav="reports" type="button"><svg width="18" height="18"><use href="#i-flag"/></svg><span class="nav-text">Жалобы</span><span id="badge-reports" class="nav-badge zero">0</span></button>
+        <div class="nav-label">Сообщество</div>
+        <button class="nav-item" data-nav="riders" type="button"><svg width="18" height="18"><use href="#i-users"/></svg><span class="nav-text">Райдеры</span></button>
+        <button class="nav-item" data-nav="content" type="button"><svg width="18" height="18"><use href="#i-image"/></svg><span class="nav-text">Контент</span></button>
+        <button class="nav-item" data-nav="community" type="button"><svg width="18" height="18"><use href="#i-pin"/></svg><span class="nav-text">Сообщества</span></button>
+        <div class="nav-label">Система</div>
+        <button class="nav-item" data-nav="audit" type="button"><svg width="18" height="18"><use href="#i-list"/></svg><span class="nav-text">Журнал</span></button>
+        <button class="nav-item" data-nav="settings" type="button"><svg width="18" height="18"><use href="#i-sliders"/></svg><span class="nav-text">Настройки</span></button>
+      </nav>
+      <div class="side-foot">
+        <div class="who">
+          <div id="side-avatar" class="avatar">R</div>
+          <div class="who-text">
+            <div id="side-name" class="who-name">Сотрудник</div>
+            <div id="side-role" class="who-role">—</div>
+          </div>
+        </div>
+        <button id="btn-signout" class="btn btn-ghost btn-block btn-sm" type="button" title="Выйти из аккаунта">
+          <svg width="15" height="15"><use href="#i-logout"/></svg><span class="signout-text">Выйти</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- Дашборд -->
+      <section id="page-overview" class="page" data-page="overview">
+        <div class="page-head">
+          <div>
+            <h1>Дашборд</h1>
+            <p>Сводка по сообществу RIDEON в реальном времени — данные приходят из вашего проекта Supabase.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-refresh="overview"><svg width="15" height="15"><use href="#i-refresh"/></svg> Обновить</button>
+          </div>
+        </div>
+        <div id="overview-alert" class="alert alert-warn hidden"></div>
+        <div id="overview-stats" class="grid-stats"></div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div><h3 class="card-title">Последние действия команды</h3><p class="card-sub">Из журнала admin_audit_log</p></div>
+              <button class="btn btn-ghost btn-sm" type="button" data-nav="audit">Весь журнал</button>
+            </div>
+            <div id="overview-audit"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3 class="card-title">Все показатели</h3><p class="card-sub">Таблицы и очереди сообщества</p></div></div>
+            <div id="overview-mini" class="mini-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Жалобы -->
+      <section id="page-reports" class="page" data-page="reports">
+        <div class="page-head">
+          <div>
+            <h1>Жалобы</h1>
+            <p>Очередь модерации. «Принять меры» для поста или комментария удаляет объект на сервере и закрывает жалобу; остальные типы только помечаются как решённые.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-refresh="reports"><svg width="15" height="15"><use href="#i-refresh"/></svg> Обновить</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <div id="report-filters" class="chips"></div>
+        </div>
+        <div id="reports-list" class="stack"></div>
+      </section>
+
+      <!-- Райдеры -->
+      <section id="page-riders" class="page" data-page="riders">
+        <div class="page-head">
+          <div>
+            <h1>Райдеры</h1>
+            <p>Аккаунты сообщества. Блокировка и ручная корректировка XP доступны только роли <strong>admin</strong>; модератор видит список в режиме чтения.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-refresh="riders"><svg width="15" height="15"><use href="#i-refresh"/></svg> Обновить</button>
+          </div>
+        </div>
+        <form id="riders-search-form" class="toolbar">
+          <div class="search">
+            <svg width="16" height="16"><use href="#i-search"/></svg>
+            <input id="riders-search" class="input" type="search" placeholder="Поиск: имя, @username, e-mail, город" autocomplete="off">
+          </div>
+          <button class="btn btn-ghost btn-sm" type="submit">Найти</button>
+        </form>
+        <div id="riders-list" class="stack"></div>
+      </section>
+
+      <!-- Контент -->
+      <section id="page-content" class="page" data-page="content">
+        <div class="page-head">
+          <div>
+            <h1>Контент</h1>
+            <p>Посты и комментарии сообщества. Удаление необратимо: вместе с постом удаляются его лайки, комментарии и сохранения (каскадом на сервере).</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-refresh="content"><svg width="15" height="15"><use href="#i-refresh"/></svg> Обновить</button>
+          </div>
+        </div>
+        <div id="content-tabs" class="tabs" role="tablist">
+          <button class="tab active" type="button" data-content-tab="posts">Посты</button>
+          <button class="tab" type="button" data-content-tab="comments">Комментарии</button>
+        </div>
+        <form id="content-search-form" class="toolbar">
+          <div class="search">
+            <svg width="16" height="16"><use href="#i-search"/></svg>
+            <input id="content-search" class="input" type="search" placeholder="Поиск по тексту или автору" autocomplete="off">
+          </div>
+          <button class="btn btn-ghost btn-sm" type="submit">Найти</button>
+        </form>
+        <div id="content-list" class="stack"></div>
+      </section>
+
+      <!-- Сообщества -->
+      <section id="page-community" class="page" data-page="community">
+        <div class="page-head">
+          <div>
+            <h1>Сообщества</h1>
+            <p>Клубы, точки на карте, заявки помощи и голосовые комнаты. Удаление объекта необратимо.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-refresh="community"><svg width="15" height="15"><use href="#i-refresh"/></svg> Обновить</button>
+          </div>
+        </div>
+        <div id="community-tabs" class="tabs" role="tablist">
+          <button class="tab active" type="button" data-community-tab="clubs">Клубы</button>
+          <button class="tab" type="button" data-community-tab="places">Места</button>
+          <button class="tab" type="button" data-community-tab="help">Помощь</button>
+          <button class="tab" type="button" data-community-tab="rooms">Голосовые комнаты</button>
+        </div>
+        <div id="community-list" class="stack"></div>
+      </section>
+
+      <!-- Журнал -->
+      <section id="page-audit" class="page" data-page="audit">
+        <div class="page-head">
+          <div>
+            <h1>Журнал действий</h1>
+            <p>Все действия сотрудников через панель и RPC записываются в <span class="inline-code">admin_audit_log</span> на сервере.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-ghost btn-sm" type="button" data-refresh="audit"><svg width="15" height="15"><use href="#i-refresh"/></svg> Обновить</button>
+          </div>
+        </div>
+        <div id="audit-list"></div>
+      </section>
+
+      <!-- Настройки -->
+      <section id="page-settings" class="page" data-page="settings">
+        <div class="page-head">
+          <div>
+            <h1>Настройки и доступ</h1>
+            <p>Ваша учётная запись сотрудника, подключение к проекту и подсказка по выдаче ролей.</p>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head"><div><h3 class="card-title">Учётная запись сотрудника</h3><p class="card-sub">Проверяется серверной функцией admin_me()</p></div></div>
+            <dl id="settings-staff" class="kv"></dl>
+            <div class="item-actions" style="margin-top:16px">
+              <button id="btn-signout-2" class="btn btn-danger btn-sm" type="button"><svg width="15" height="15"><use href="#i-logout"/></svg> Выйти из аккаунта</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h3 class="card-title">Подключение</h3><p class="card-sub">Публичные параметры проекта (не секреты)</p></div></div>
+            <dl id="settings-conn" class="kv"></dl>
+            <div class="alert alert-info" style="margin:14px 0 0">
+              <svg width="16" height="16"><use href="#i-info"/></svg>
+              <span>В панели нет и не должно быть ключа <strong>service_role</strong>: права проверяются на сервере через <span class="inline-code">admin_users</span> и RLS. Никому не передавайте service_role.</span>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><div><h3 class="card-title">Роли</h3><p class="card-sub">Выдаются только из SQL Editor / service role</p></div></div>
+          <div class="role-cards">
+            <div class="role-card">
+              <h4>Роль admin</h4>
+              <p>Всё, что доступно модератору, плюс блокировка/разблокировка райдеров и ручная корректировка XP.</p>
+            </div>
+            <div class="role-card">
+              <h4>Роль moderator</h4>
+              <p>Очередь жалоб (взять в работу, принять меры, отклонить), просмотр райдеров и контента, удаление постов, комментариев, клубов, мест, заявок помощи и голосовых комнат.</p>
+            </div>
+          </div>
+          <div style="margin-top:16px">
+            <div class="card-sub" style="margin-bottom:6px">Добавить сотрудника (SQL Editor в Supabase):</div>
+            <pre class="code-block">insert into public.admin_users (user_id, role)
+select id, 'moderator'  -- или 'admin'
+  from auth.users
+ where email = 'staff@example.com'
+on conflict (user_id) do update set role = excluded.role;</pre>
+            <div class="card-sub" style="margin-bottom:6px">Снять доступ:</div>
+            <pre class="code-block">delete from public.admin_users
+ where user_id = (select id from auth.users where email = 'staff@example.com');</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script src="api.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
