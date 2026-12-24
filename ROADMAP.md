@@ -3,17 +3,19 @@
 > Больше, чем дорога.
 
 Это **главный файл входа в проект** для человека или ИИ-агента в новой сессии.
-Прочитал «Пульс» и «Журнал сессий» → знаешь, где остановились, без перечитывания всего
+Сначала прочитай [`HANDOFF.md`](HANDOFF.md) (эстафета: что сделано, чего нет, грабли),
+затем «Пульс» и «Журнал сессий» здесь → знаешь, где остановились, без перечитывания всего
 кода и переписки. Операционные задачи с галочками — в [`CHECKLIST.md`](CHECKLIST.md).
 Подробный дневник изменений и проверок — в [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Как пользоваться
 
-- **В начале сессии:** прочитать «Пульс» ниже (и раздел «Следующие шаги»), открыть
-  `CHECKLIST.md`, при необходимости `docs/ARCHITECTURE.md`. Только потом — код.
+- **В начале сессии:** прочитать `HANDOFF.md`, «Пульс» ниже (и раздел «Следующие шаги»),
+  открыть `CHECKLIST.md`, при необходимости `docs/ARCHITECTURE.md`. Только потом — код.
 - **В конце сессии (обязательно):** обновить «Пульс», дописать запись в «Журнал сессий»
-  (по шаблону), отметить статусы в `CHECKLIST.md`. Если менялась версия/релиз — обновить
-  таблицу «Релизы и артефакты» и `docs/PROGRESS.md`.
+  (по шаблону), отметить статусы в `CHECKLIST.md`; при изменении состояния/планов —
+  обновить `HANDOFF.md` и `docs/PROGRESS.md`. Если менялась версия/релиз — обновить
+  таблицу «Релизы и артефакты».
 - **Правила проекта** (брендинг, локализация, приватность, запрет демо-контента) —
   в [`AGENTS.md`](AGENTS.md). Они важнее любых планов ниже.
 
@@ -27,18 +29,26 @@
   геолокации при открытии карты с понятными статусами, синяя точка райдера, маршрут по
   дорогам OSRM прямо на карте (сохранение и запуск в `TWIND RIDE`), исправленный
   конструктор маршрутов. `flutter analyze` — чисто, `flutter test` — 70 тестов,
-  `missing.py` — `keys 1173 literals 1151 missing 0`.
+  `python tools/check_l10n.py` — `keys 1173 literals 1151 missing 0`.
+  `flutter test` и `flutter analyze` последний раз запускались после фикса «синяя точка
+  только после реального GPS-фикса»; затем менялись только документы и Python-скрипт.
 - **Git:** локальный репозиторий (`main`), релиз `0.1.0+6` закоммичен и помечен тегом
   `v0.1.0+6` (предыдущий `v0.1.0+5` — коммит `0adfd92`). Remote ещё не создан.
   Бинарники `releases/*.apk` и `releases/*.exe` в git не входят (`.gitignore`) — они лежат
   в папке `releases/` рядом с `.sha256`.
+- **Передача эстафеты:** [`HANDOFF.md`](HANDOFF.md) — единый документ для следующего
+  ИИ/разработчика: что сделано в `+6`, чего не сделано, все грабли (CARTO-заглушка,
+  OSM/тайлы, синяя точка только после фикса, тесты, OneDrive/Inno Setup, релизный порядок),
+  где лежат артефакты и что делать первым. Проверка локализации теперь в репозитории:
+  `python tools/check_l10n.py`.
 - **Где остановились:** закончен релиз `0.1.0+6` (карта), обновлены `CHECKLIST.md`
   (новые этапы «Карта», «Навигация по меню», «Общение и мессенджер», «Лента новостей»,
-  «Уведомления»), `ROADMAP.md`, `docs/PROGRESS.md`, `docs/RELEASE_NOTES.md`, README и
-  релизные документы.
+  «Уведомления»), `ROADMAP.md`, `HANDOFF.md`, `docs/PROGRESS.md`, `docs/RELEASE_NOTES.md`,
+  README и релизные документы.
 - **Следующий шаг:** пользователь проверяет карту на телефоне в `0.1.0+6` (`C-10`);
   затем — этап «Навигация по меню» (`N-1…N-6`), далее «Общение и мессенджер», «Лента
-  новостей», «Уведомления».
+  новостей», «Уведомления». Новый ИИ начинает с `HANDOFF.md` → `ROADMAP.md` →
+  `CHECKLIST.md`.
 - **Блокеры:** для P2 нужны проект Supabase и ключи; для стора — собственный keystore;
   для iOS-сборки — macOS runner/сертификат; в среде сборки нет Android-устройства/эмулятора
   (на реальном телефоне проверяет пользователь).
@@ -68,7 +78,7 @@
 | Стек | Flutter 3.50.3 / Dart 3.14.3, Riverpod 3, GoRouter 18, `flutter_map` 8.4 + `latlong2`, `http`, `crypto`, geolocator, audioplayers, Inno Setup 6.7.3 (установщик Windows) |
 | Внешние сервисы | Тайлы OpenStreetMap (`tile.openstreetmap.org` + резерв `tile.openstreetmap.de`), Overpass (3 зеркала), OSRM (`router.project-osrm.org` + резерв `routing.openstreetmap.de/routed-car`), Nominatim — без ключей, запросы с устройства, `User-Agent: TWIND/0.1.0 (app.rideon.mobile)` |
 | Серверные сервисы | Supabase, LiveKit, push, облачный ИИ — **не подключены** (честный статус в UI); есть SQL-миграции и edge-черновик |
-| Языки | Русский по умолчанию + английский; `tr('...')` в `lib/core/l10n/l10n.dart`, словарь `lib/core/l10n/en_strings.dart` (1173 записи, `missing.py`: `missing 0`) |
+| Языки | Русский по умолчанию + английский; `tr('...')` в `lib/core/l10n/l10n.dart`, словарь `lib/core/l10n/en_strings.dart` (1173 записи, `tools/check_l10n.py`: `missing 0`) |
 | Дизайн | Тёмный деловой UI, плоские поверхности, только векторные иконки, без эмодзи и фото-обложек; токены в `lib/core/theme/` |
 | Гоночные принципы | Без демо-контента; без наград за скорость; геолокация приватна (согласие), дом маскируется; TWIND — не экстренная служба |
 
@@ -85,12 +95,13 @@ lib/
   data/                      — models.dart, defaults.dart (buildInitialState), repository.dart, storage.dart
   state/                     — app_controller.dart (вся бизнес-логика), places_controller.dart
   features/                  — экраны по доменам (auth, onboarding, feed, map, places, routes, ride, ...)
-  widgets/common.dart        — AppPage, InfoBanner, PrimaryButton, FieldLabel, TagPill, RideMap и др.
-test/                        — logic_test.dart, controller_test.dart, map_services_test.dart, widget_test.dart (всего 70 тестов)
+  widgets/common.dart        — AppPage, InfoBanner, PrimaryButton, FieldLabel, TagPill и др.
+  widgets/ride_map.dart      — RideMap (OSM-тайлы, маркеры, линии, камера, атрибуция)
+test/                        — logic_test.dart (18), controller_test.dart (32), map_services_test.dart (5), widget_test.dart (15) — всего 70 тестов
 admin/                       — веб-админка (статические HTML/CSS/JS, mock-E2E)
 supabase/                    — migrations/0001_init.sql, 0002_admin.sql, functions/trip-assistant (черновики)
 installer/                   — rideon.iss, RideOnPhoneInstall.cs (TWIND — установка на телефон)
-tools/                       — build_installer.ps1, generate_assets.py, generate_music.py
+tools/                       — build_installer.ps1, generate_assets.py, generate_music.py, check_l10n.py
 releases/                    — APK, Windows-установщик, .sha256, README.md (бинарники не в git)
 docs/                        — ARCHITECTURE, DESIGN_SYSTEM, PROGRESS, RELEASE_NOTES
 ```
@@ -102,8 +113,8 @@ docs/                        — ARCHITECTURE, DESIGN_SYSTEM, PROGRESS, RELEASE_
   нижней панели и **без** ручного `MediaQuery.viewInsets.bottom` — иначе клавиатура
   учитывается дважды и форма схлопывается. Контроллеры/`FocusNode` — в `State`.
 - **Локализация:** новые строки — только через `tr(...)` + запись в `en_strings.dart`
-  (проверка `missing.py`, `$env:TEMP\opencode\twind_tools\missing.py`). После смены языка
-  снекбары сбрасываются (`KeyedSubtree`) — в тестах их не проверять.
+  (проверка `python tools\check_l10n.py`; исторический `missing.py` больше не нужен). После
+  смены языка снекбары сбрасываются (`KeyedSubtree`) — в тестах их не проверять.
 - **Навигация:** только GoRouter (`context.go`/`push`/`pop`); после входа/регистрации —
   `context.go('/feed')`; redirect в `app_router.dart` смотрит на `settings.onboarded`.
 - **Модели** `Chat`, `Meeting`, `VoiceRoom` — изменяемые списки по умолчанию (не `const []`).
@@ -157,9 +168,9 @@ $env:ANDROID_HOME="C:\dev\sdk\android"
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_installer.ps1
 # → releases\TWIND-Setup-0.1.0+N.exe + .sha256
 
-# Проверка словаря локализации
+# Проверка словаря локализации (скрипт в репозитории)
 $env:PYTHONIOENCODING="utf-8"
-python "$env:TEMP\opencode\twind_tools\missing.py"   # keys 1173 literals 1151 missing 0
+python tools\check_l10n.py   # keys 1173 literals 1151 missing 0
 ```
 
 Проверка APK: `C:\dev\sdk\android\build-tools\36.0.0\aapt2.exe dump badging <apk>` —
@@ -250,6 +261,29 @@ Remote-репозиторий и проверка CI, собственный key
 - **Git:** ...
 - **Где остановились / дальше:** ...
 ```
+
+### 24.12.2026 · Передача эстафеты: `HANDOFF.md` и встроенный `tools/check_l10n.py`
+
+- **Сделано:** добавлен [`HANDOFF.md`](HANDOFF.md) — единый документ для следующего
+  ИИ/разработчика: порядок входа, паспорт, что сделано в `0.1.0+6` по файлам, честный
+  список «чего не сделано» (`C-10`…`C-13`, `N-*`, `M-*`, `F-*`, `U-*`, `P1-*`, `P2-*`),
+  правила, технические грабли (CARTO-заглушка, OSM-тайлы и `TileLayer.headers`, камера
+  `RideMap`, синяя точка только после реального фикса, OSRM-резерв, тесты, OneDrive/Inno
+  Setup, релизный порядок), команды, состояние git/релизов и приоритет следующих шагов.
+  Проверка локализации перенесена из временного `$env:TEMP\...\missing.py` в репозиторий:
+  `tools/check_l10n.py` (относительные пути, код выхода 1 при пропусках). Ссылки на
+  `HANDOFF.md` и новый скрипт добавлены в `AGENTS.md`, `CHECKLIST.md`, `README.md`,
+  `ROADMAP.md`; в `docs/ARCHITECTURE.md` исправлено число виджет-тестов (15, а не 27 —
+  фактически 18 logic + 32 controller + 5 map_services + 15 widget = 70).
+- **Проверено:** `python tools/check_l10n.py` → `keys 1173 literals 1151 missing 0`,
+  код выхода 0; число тестов сверено по `test/*.dart` (70); `flutter analyze` и
+  `flutter test` не перезапускались, т.к. Dart-код не менялся (последние прогоны после
+  фикса синей точки: analyze — чисто, 70 тестов прошли).
+- **Git:** отдельный коммит `docs: handoff guide for the next AI and repo-local l10n check`
+  (после релизного `639e4f5`).
+- **Где остановились / дальше:** релиз `0.1.0+6` готов; пользователь проверяет карту на
+  телефоне (`C-10`), затем этап «Навигация по меню» (`N-1…N-6`). Следующий ИИ начинает
+  с `HANDOFF.md` → `ROADMAP.md` → `CHECKLIST.md`.
 
 ### 24.12.2026 · Релиз 0.1.0+6: починена карта (тайлы, геолокация, маршруты)
 
@@ -377,6 +411,7 @@ Remote-репозиторий и проверка CI, собственный key
 
 ## Документы
 
+- [`HANDOFF.md`](HANDOFF.md) — передача эстафеты: сделано/не сделано, нюансы, следующие шаги.
 - [`CHECKLIST.md`](CHECKLIST.md) — рабочий чек-лист и статусы задач (обновлять каждую сессию).
 - [`AGENTS.md`](AGENTS.md) — правила проекта для людей и ИИ-агентов.
 - [`TODO.md`](TODO.md) — исторический чек-лист выполнения (по релизам).
