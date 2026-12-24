@@ -52,14 +52,14 @@ final routerProvider = Provider<GoRouter>((ref) {
 
   final router = GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: '/feed',
+    initialLocation: '/map',
     refreshListenable: refresh,
     redirect: (context, state) {
       final onboarded = ref.read(appControllerProvider).settings.onboarded;
       final loc = state.matchedLocation;
       final isEntry = loc == '/onboarding' || loc.startsWith('/auth');
       if (!onboarded && !isEntry) return '/onboarding';
-      if (onboarded && loc == '/onboarding') return '/feed';
+      if (onboarded && loc == '/onboarding') return '/map';
       return null;
     },
     routes: [
@@ -115,6 +115,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/clubs',
             builder: (context, state) => const ClubsScreen(),
           ),
+          GoRoute(path: '/chats', builder: (context, state) => const ChatsScreen()),
           GoRoute(
             path: '/profile',
             builder: (context, state) => const ProfileScreen(),
@@ -192,7 +193,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
 
       // Chats & voice room detail
-      GoRoute(path: '/chats', builder: (context, state) => const ChatsScreen()),
       GoRoute(
         path: '/chat/:id',
         builder: (context, state) =>

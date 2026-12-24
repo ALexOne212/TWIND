@@ -20,8 +20,6 @@ class ProfileScreen extends ConsumerWidget {
     final realTrips = state.trips;
     final realKm = realTrips.fold<double>(0, (a, t) => a + t.distanceKm);
     final myRoutes = state.routes.where((r) => r.isMine).length;
-    final doneQuests = state.quests.where((q) => q.isDone).length;
-    final unlocked = state.achievements.where((a) => a.unlocked).length;
     final openHelp = state.helpRequests.where((h) => !h.isResolved).length;
     final myPosts = state.posts.where((p) => p.authorId == me.id).toList();
     final s = state.settings;
@@ -33,30 +31,6 @@ class ProfileScreen extends ConsumerWidget {
         'TWIND GARAGE',
         '${state.bikes.length} ${plural(state.bikes.length, tr('мотоцикл'), tr('мотоцикла'), tr('мотоциклов'))}',
         () => context.go('/garage'),
-      ),
-      _HubItem(
-        Icons.flag_rounded,
-        AppColors.purple,
-        'TWIND QUEST',
-        tr('{0} из {1} выполнено', [doneQuests, state.quests.length]),
-        () => context.go('/quests'),
-      ),
-      _HubItem(
-        Icons.workspace_premium_outlined,
-        AppColors.warning,
-        'TWIND PRO',
-        tr('Не подключён · платных функций нет'),
-        () => showSnack(
-          context,
-          tr('TWIND PRO не подключён: платные функции в сборке недоступны.'),
-        ),
-      ),
-      _HubItem(
-        Icons.military_tech_rounded,
-        AppColors.green,
-        tr('Достижения'),
-        tr('{0} из {1} открыто', [unlocked, state.achievements.length]),
-        () => context.push('/achievements'),
       ),
       _HubItem(
         Icons.route_rounded,
@@ -78,13 +52,6 @@ class ProfileScreen extends ConsumerWidget {
         'TWIND SOS',
         openHelp > 0 ? tr('{0} открытых просьб', [openHelp]) : tr('Открытых просьб нет'),
         () => context.push('/help'),
-      ),
-      _HubItem(
-        Icons.auto_awesome_rounded,
-        AppColors.purple,
-        'TWIND AI',
-        tr('Помощник · план поездки'),
-        () => context.push('/assistant'),
       ),
       _HubItem(
         Icons.forum_rounded,
@@ -334,7 +301,7 @@ class ProfileScreen extends ConsumerWidget {
           if (state.trips.isEmpty)
             _InlineEmpty(
               icon: Icons.route_outlined,
-              text: tr('Поездок пока нет. Включите TWIND RIDE, чтобы записать первую реальную поездку и получить +20 XP.'),
+              text: tr('Поездок пока нет. Начните запись на карте.'),
               actionLabel: 'TWIND RIDE',
               onAction: () => context.go('/ride'),
             )
@@ -350,7 +317,7 @@ class ProfileScreen extends ConsumerWidget {
           if (myPosts.isEmpty)
             _InlineEmpty(
               icon: Icons.notes_rounded,
-              text: tr('Вы ещё ничего не публиковали. Расскажите о поездке, маршруте или находке на дороге — за пост +15 XP.'),
+              text: tr('Вы ещё ничего не публиковали.'),
               actionLabel: tr('Создать пост'),
               onAction: () => context.push('/compose'),
             )

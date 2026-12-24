@@ -21,7 +21,7 @@ void popOrHome(BuildContext context) {
   if (context.canPop()) {
     context.pop();
   } else {
-    context.go('/feed');
+    context.go('/map');
   }
 }
 
@@ -64,8 +64,7 @@ class AppLogo extends StatelessWidget {
   }
 }
 
-/// Vector TWIND mark: two airflow strokes forming a W with a road baseline.
-/// Drawn in code so it stays crisp at any size and needs no raster asset.
+/// Two intersecting routes: the central gap keeps the junction legible at size.
 class _TwindMarkPainter extends CustomPainter {
   _TwindMarkPainter({required this.color});
   final Color color;
@@ -80,43 +79,15 @@ class _TwindMarkPainter extends CustomPainter {
       ..strokeWidth = w * 0.17
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    final path = Path()
-      ..moveTo(w * 0.14, h * 0.24)
-      ..lineTo(w * 0.36, h * 0.76)
-      ..lineTo(w * 0.5, h * 0.5)
-      ..lineTo(w * 0.64, h * 0.76)
-      ..lineTo(w * 0.86, h * 0.24);
-    canvas.drawPath(path, stroke);
-
-    final inner = Paint()
-      ..color = Colors.white.withValues(alpha: 0.35)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.045
-      ..strokeCap = StrokeCap.round;
-    final innerPath = Path()
-      ..moveTo(w * 0.2, h * 0.31)
-      ..lineTo(w * 0.37, h * 0.66)
-      ..lineTo(w * 0.5, h * 0.42)
-      ..lineTo(w * 0.63, h * 0.66)
-      ..lineTo(w * 0.8, h * 0.31);
-    canvas.drawPath(innerPath, inner);
-
-    final dash = Paint()
-      ..color = AppColors.green
-      ..strokeWidth = h * 0.055
-      ..strokeCap = StrokeCap.round;
-    final y = h * 0.88;
-    canvas.drawLine(Offset(w * 0.14, y), Offset(w * 0.38, y), dash);
-    canvas.drawLine(
-      Offset(w * 0.44, y),
-      Offset(w * 0.56, y),
-      dash..color = AppColors.green.withValues(alpha: 0.55),
-    );
-    canvas.drawLine(
-      Offset(w * 0.62, y),
-      Offset(w * 0.86, y),
-      dash..color = AppColors.green,
-    );
+    final first = Path()
+      ..moveTo(w * 0.15, h * 0.18)
+      ..cubicTo(w * 0.38, h * 0.18, w * 0.40, h * 0.82, w * 0.85, h * 0.82);
+    final second = Path()
+      ..moveTo(w * 0.85, h * 0.18)
+      ..cubicTo(w * 0.63, h * 0.18, w * 0.57, h * 0.82, w * 0.15, h * 0.82);
+    canvas.drawPath(first, stroke);
+    canvas.drawPath(second, stroke..color = color.withValues(alpha: 0.68));
+    canvas.drawCircle(Offset(w * 0.5, h * 0.5), w * 0.075, Paint()..color = AppColors.text);
   }
 
   @override

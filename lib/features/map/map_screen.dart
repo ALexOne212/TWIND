@@ -894,6 +894,13 @@ class _MapScreenState extends ConsumerState<MapScreen>
                         onTap: _toggleRouteMode,
                       ),
                       _LayerChip(
+                        label: tr('Записать поездку'),
+                        icon: Icons.fiber_manual_record_rounded,
+                        color: AppColors.orange,
+                        selected: false,
+                        onTap: () => context.go('/ride'),
+                      ),
+                      _LayerChip(
                         label: tr('Пробки'),
                         icon: Icons.traffic_rounded,
                         color: AppColors.textDim,

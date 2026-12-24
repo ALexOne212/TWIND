@@ -121,7 +121,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       );
       return;
     }
-    if (mounted) context.go('/feed');
+    if (mounted) context.go('/map');
   }
 
   @override

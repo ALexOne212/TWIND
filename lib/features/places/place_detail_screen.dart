@@ -35,15 +35,6 @@ class PlaceDetailScreen extends ConsumerWidget {
     }
     final km = haversineKm(state.me.pos, place.pos);
     final color = placeCategoryColor(place.category);
-    final questsHere = state.quests
-        .where(
-          (q) =>
-              q.type == 'photo' &&
-              q.pos != null &&
-              haversineKm(q.pos!, place.pos) < 0.25,
-        )
-        .toList();
-
     return AppPage(
       title: tr('Место'),
       subtitle: null,
@@ -255,31 +246,6 @@ class PlaceDetailScreen extends ConsumerWidget {
               ),
             ),
           ),
-          if (questsHere.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            for (final q in questsHere)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: TileCard(
-                  leading: IconOrb(
-                    icon: questIcon(q.iconKey),
-                    color: AppColors.purple,
-                  ),
-                  title: tr('Фото-квест: {0}', [q.title]),
-                  subtitle: q.isDone
-                      ? tr('Выполнен')
-                      : tr('Радиус {0} м · +{1} XP · только после остановки', [q.radiusM.round(), q.xp]),
-                  highlight: !q.isDone,
-                  trailing: Icon(
-                    q.isDone
-                        ? Icons.check_circle_rounded
-                        : Icons.chevron_right_rounded,
-                    color: q.isDone ? AppColors.green : AppColors.purple,
-                  ),
-                  onTap: () => context.push('/quests'),
-                ),
-              ),
-          ],
           const SizedBox(height: 16),
           Row(
             children: [

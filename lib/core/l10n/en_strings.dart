@@ -1,6 +1,12 @@
 // English translations for TWIND. Keys are the Russian source strings
 // (with {0}, {1} placeholders for interpolated values).
 const Map<String, String> enStrings = {
+  'Общение': 'Chat',
+  'Поездок пока нет. Начните запись на карте.': 'No rides yet. Start recording on the map.',
+  'Вы ещё ничего не публиковали.': 'You have not published anything yet.',
+  'Клубы': 'Clubs',
+  'Сообщества': 'Communities',
+  'Записать поездку': 'Record a ride',
   'Приблизить карту': 'Zoom in',
   'Отдалить карту': 'Zoom out',
   'Не удалось подключиться к аккаунту': 'Could not connect to the account',

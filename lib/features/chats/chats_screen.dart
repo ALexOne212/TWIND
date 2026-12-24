@@ -25,11 +25,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(appControllerProvider);
     final chats =
-        state.chats.where((c) {
-          if (_filter == 1) return !c.isGroup;
-          if (_filter == 2) return c.isGroup;
-          return true;
-        }).toList()..sort((a, b) {
+        state.chats.where((c) => _filter == 0 ? !c.isGroup : c.isGroup).toList()..sort((a, b) {
           final ta = a.lastMessage?.time;
           final tb = b.lastMessage?.time;
           if (ta == null && tb == null) return 0;
@@ -41,6 +37,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
     return AppPage(
       title: tr('Чаты'),
       subtitle: tr('Личные и групповые переписки'),
+      showBack: false,
       actions: [
         RoundIconButton(
           icon: Icons.group_add_outlined,
@@ -74,12 +71,21 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SegmentedTabs(
-              labels: [tr('Все'), tr('Личные'), tr('Группы')],
+              labels: [tr('Личные'), tr('Сообщества')],
               index: _filter,
               onChanged: (i) => setState(() => _filter = i),
             ),
           ),
           const SizedBox(height: 12),
+          if (_filter == 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              child: TextButton.icon(
+                onPressed: () => context.go('/clubs'),
+                icon: const Icon(Icons.groups_2_outlined),
+                label: Text(tr('Клубы')),
+              ),
+            ),
           if (chats.isEmpty)
              AppEmpty(
               icon: Icons.forum_outlined,

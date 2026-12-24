@@ -263,7 +263,7 @@ void main() {
     expect(h.state.me.username, 'test_rider');
     expect(find.byType(AuthScreen), findsNothing);
     expect(find.byType(OnboardingScreen), findsNothing);
-    expect(find.byType(FeedScreen), findsOneWidget);
+    expect(find.byType(MapScreen), findsOneWidget);
   });
 
   testWidgets('auth form survives the soft keyboard and keeps input', (
@@ -307,7 +307,7 @@ void main() {
 
     expect(h.state.settings.onboarded, isTrue);
     expect(h.state.me.name, 'Иван Райдер');
-    expect(find.byType(FeedScreen), findsOneWidget);
+    expect(find.byType(MapScreen), findsOneWidget);
     tester.view.resetViewInsets();
   });
 
@@ -352,96 +352,20 @@ void main() {
     tester.view.resetViewInsets();
   });
 
-  testWidgets('dock keeps three main tabs and moves the rest into the menu', (
-    tester,
-  ) async {
+  testWidgets('primary navigation opens map, chat and profile', (tester) async {
     final h = await pumpTwind(tester, initial: onboardedState());
-
-    expect(find.byType(FeedScreen), findsOneWidget);
-    expect(find.text('TWIND HOME'), findsOneWidget);
-
-    // The dock is intentionally light: three primary tabs + the menu button.
-    expect(find.text('HOME'), findsOneWidget);
-    expect(find.text('MAPS'), findsOneWidget);
-    expect(find.text('RIDE'), findsOneWidget);
-    expect(find.text('Меню'), findsOneWidget);
-    for (final hidden in [
-      'QUEST',
-      'VOICE',
-      'GARAGE',
-      'CREW',
-      'CLUBS',
-      'PROFILE',
-    ]) {
-      expect(
-        find.text(hidden),
-        findsNothing,
-        reason: '$hidden should live inside the Меню sheet, not on the dock',
-      );
-    }
-
-    // Every primary screen is still reachable: three from the dock and the
-    // rest from the Меню sheet.
-    final screens = <String, Type>{
-      'MAPS': MapScreen,
-      'RIDE': RideModeScreen,
-      'QUEST': QuestsScreen,
-      'VOICE': VoiceRoomsScreen,
-      'GARAGE': GarageScreen,
-      'CREW': WhoRidesScreen,
-      'CLUBS': ClubsScreen,
-      'PROFILE': ProfileScreen,
-      'HOME': FeedScreen,
-    };
-    for (final entry in screens.entries) {
-      if (entry.key == 'HOME' ||
-          entry.key == 'MAPS' ||
-          entry.key == 'RIDE') {
-        await tester.tap(find.text(entry.key));
-      } else {
-        await tester.tap(find.text('Меню'));
-        await settle(tester);
-        await tester.tap(find.text(entry.key).last);
-      }
-      await settle(tester);
-      expect(
-        find.byType(entry.value),
-        findsOneWidget,
-        reason: 'Tab ${entry.key} should open ${entry.value}',
-      );
-      expect(tester.takeException(), isNull, reason: 'Tab ${entry.key}');
-    }
-    expect(h.state.posts, isEmpty);
-  });
-
-  testWidgets('menu sheet stays usable on a narrow 360x640 screen', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1080, 1920);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.reset);
-
-    final h = await pumpTwind(tester, initial: onboardedState());
-    expect(find.text('Меню'), findsOneWidget);
-
-    await tester.tap(find.text('Меню'));
+    expect(find.byType(MapScreen), findsOneWidget);
+    expect(find.text('Карта'), findsOneWidget);
+    expect(find.text('Общение'), findsOneWidget);
+    expect(find.text('Профиль'), findsOneWidget);
+    await tester.tap(find.text('Общение'));
     await settle(tester);
-    expect(find.text('Остальные разделы TWIND'), findsOneWidget);
-    for (final label in [
-      'QUEST',
-      'VOICE',
-      'GARAGE',
-      'CREW',
-      'CLUBS',
-      'PROFILE',
-    ]) {
-      expect(find.text(label), findsOneWidget);
-    }
-
-    await tester.tap(find.text('PROFILE'));
+    expect(find.byType(ChatsScreen), findsOneWidget);
+    expect(find.text('Личные'), findsOneWidget);
+    expect(find.text('Сообщества'), findsOneWidget);
+    await tester.tap(find.text('Профиль'));
     await settle(tester);
     expect(find.byType(ProfileScreen), findsOneWidget);
-    expect(tester.takeException(), isNull);
     expect(h.state.posts, isEmpty);
   });
 
@@ -691,6 +615,8 @@ void main() {
     final h = await pumpTwind(tester, initial: onboardedState());
     h.router.go('/map');
     await settle(tester);
+    await tester.drag(find.text('Маршрут'), const Offset(-250, 0));
+    await tester.pump();
     await tester.tap(find.text('Пробки'));
     await tester.pump();
     expect(find.text('Данные о пробках не подключены'), findsOneWidget);
