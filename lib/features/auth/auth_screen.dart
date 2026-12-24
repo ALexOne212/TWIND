@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/config/app_config.dart';
+import '../../core/services/server_client.dart';
 import '../../state/app_controller.dart';
 import '../../widgets/common.dart';
 
@@ -60,6 +62,32 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       _error = null;
     });
     final ctrl = ref.read(appControllerProvider.notifier);
+    ServerAuthResult? server;
+    if (AppConfig.hasSupabase && ServerClient.isReady) {
+      server = widget.register
+          ? await ServerClient.signUp(
+              name: _name.text.trim(),
+              username: _username.text.trim().replaceAll('@', ''),
+              email: _email.text.trim().toLowerCase(),
+              password: _password.text,
+            )
+          : await ServerClient.signIn(
+              email: _email.text.trim().toLowerCase(),
+              password: _password.text,
+            );
+      if (!server.ok) {
+        if (!mounted) return;
+        setState(() {
+          _error = server!.available
+              ? (server.error ?? tr('Не удалось подключиться к аккаунту'))
+              : tr(
+                  'Сервер недоступен. Попробуйте позже или используйте локальный режим.',
+                );
+          _busy = false;
+        });
+        return;
+      }
+    }
     final err = widget.register
         ? ctrl.register(
             name: _name.text,
@@ -86,6 +114,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
       return;
     }
     setState(() => _busy = false);
+    if (server?.needsEmailConfirmation == true) {
+      setState(
+        () =>
+            _error = tr('Аккаунт создан. Подтвердите e-mail и затем войдите.'),
+      );
+      return;
+    }
     if (mounted) context.go('/feed');
   }
 
@@ -130,9 +165,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       hintText: tr('Как вас зовут'),
                       prefixIcon: const Icon(Icons.badge_outlined),
                     ),
-                    validator: (v) => (v ?? '').trim().length < 2
-                        ? tr('Укажите имя')
-                        : null,
+                    validator: (v) =>
+                        (v ?? '').trim().length < 2 ? tr('Укажите имя') : null,
                   ),
                   FieldLabel(tr('Никнейм')),
                   TextFormField(

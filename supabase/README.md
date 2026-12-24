@@ -11,6 +11,7 @@
 | --- | --- |
 | `migrations/0001_init.sql` | Схема PostgreSQL + PostGIS, RLS-политики, XP-леджер, RPC-функции. |
 | `migrations/0002_admin.sql` | Черновик админки: `admin_users`, `admin_audit_log`, блокировка в `profiles`, `is_staff()`/`is_admin()`, RPC `admin_*`, RLS/гранты. |
+| `migrations/0003_social_graph.sql` | Запросы дружбы, блокировки и безопасная проверка взаимной дружбы. |
 | `config.toml` | Конфигурация Supabase CLI (локальный стек, edge-функции). |
 | `functions/trip-assistant/index.ts` | Черновик edge-функции ИИ-помощника путешествий (Deno). |
 | `../env/example.json` | Шаблон ключей для `--dart-define-from-file=env/local.json`. |
