@@ -11,6 +11,7 @@ import '../../widgets/common.dart';
 import '../../widgets/kit.dart';
 
 import '../../core/l10n/l10n.dart';
+
 class ChatsScreen extends ConsumerStatefulWidget {
   const ChatsScreen({super.key});
 
@@ -25,14 +26,15 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(appControllerProvider);
     final chats =
-        state.chats.where((c) => _filter == 0 ? !c.isGroup : c.isGroup).toList()..sort((a, b) {
-          final ta = a.lastMessage?.time;
-          final tb = b.lastMessage?.time;
-          if (ta == null && tb == null) return 0;
-          if (ta == null) return 1;
-          if (tb == null) return -1;
-          return tb.compareTo(ta);
-        });
+        state.chats.where((c) => _filter == 0 ? !c.isGroup : c.isGroup).toList()
+          ..sort((a, b) {
+            final ta = a.lastMessage?.time;
+            final tb = b.lastMessage?.time;
+            if (ta == null && tb == null) return 0;
+            if (ta == null) return 1;
+            if (tb == null) return -1;
+            return tb.compareTo(ta);
+          });
 
     return AppPage(
       title: tr('Чаты'),
@@ -59,13 +61,15 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(0, 4, 0, 28),
         children: [
-           Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: InfoBanner(
               icon: Icons.cloud_off_rounded,
               color: AppColors.purple,
               title: tr('Сообщения пока локальные'),
-              text: tr('Сообщения сохраняются на этом устройстве. Доставка другим райдерам появится после подключения сервера.'),
+              text: tr(
+                'Сообщения сохраняются на этом устройстве. Доставка другим райдерам появится после подключения сервера.',
+              ),
             ),
           ),
           Padding(
@@ -87,10 +91,12 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen> {
               ),
             ),
           if (chats.isEmpty)
-             AppEmpty(
+            AppEmpty(
               icon: Icons.forum_outlined,
               title: tr('Здесь пока нет чатов'),
-              text: tr('Начните диалог из профиля райдера или создайте групповой чат кнопкой вверху.'),
+              text: tr(
+                'Начните диалог из профиля райдера или создайте групповой чат кнопкой вверху.',
+              ),
             )
           else
             for (final c in chats) _ChatTile(chat: c),
@@ -131,135 +137,134 @@ class _ChatTile extends ConsumerWidget {
         context.push('/chat/${chat.id}');
       },
       behavior: HitTestBehavior.opaque,
-      child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(22),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        child: GlassPanel(
+          padding: const EdgeInsets.all(12),
+          radius: 22,
           border: Border.all(
             color: chat.unread > 0
                 ? AppColors.orange.withValues(alpha: 0.35)
                 : AppColors.stroke,
           ),
-        ),
-        child: Row(
-          children: [
-            if (chat.isGroup)
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      HSLColor.fromAHSL(
-                        1,
-                        chat.avatarHue % 360,
-                        0.5,
-                        0.5,
-                      ).toColor(),
-                      HSLColor.fromAHSL(
-                        1,
-                        (chat.avatarHue + 40) % 360,
-                        0.55,
-                        0.38,
-                      ).toColor(),
-                    ],
+          child: Row(
+            children: [
+              if (chat.isGroup)
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        HSLColor.fromAHSL(
+                          1,
+                          chat.avatarHue % 360,
+                          0.5,
+                          0.5,
+                        ).toColor(),
+                        HSLColor.fromAHSL(
+                          1,
+                          (chat.avatarHue + 40) % 360,
+                          0.55,
+                          0.38,
+                        ).toColor(),
+                      ],
+                    ),
                   ),
-                ),
-                child: Icon(
-                  club != null ? Icons.groups_2_rounded : Icons.group_rounded,
-                  color: Colors.white,
-                  size: 23,
-                ),
-              )
-            else
-              RiderAvatar(
-                rider: other,
-                hue: chat.avatarHue,
-                size: 46,
-                showOnline: true,
-              ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          chat.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.body(14.5, weight: FontWeight.w800),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        last == null ? '' : timeAgo(last.time),
-                        style: AppText.body(
-                          11,
-                          color: AppColors.textFaint,
-                          weight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+                  child: Icon(
+                    club != null ? Icons.groups_2_rounded : Icons.group_rounded,
+                    color: Colors.white,
+                    size: 23,
                   ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          last == null
-                              ? tr('Сообщений пока нет — напишите первым')
-                              : '$authorName${last.text}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.body(
-                            13,
-                            color: chat.unread > 0
-                                ? AppColors.text.withValues(alpha: 0.9)
-                                : AppColors.textDim,
-                            weight: chat.unread > 0
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      if (chat.unread > 0) ...[
-                        const SizedBox(width: 8),
-                        Container(
-                          constraints: const BoxConstraints(
-                            minWidth: 22,
-                            minHeight: 22,
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            color: AppColors.orange,
-                            shape: BoxShape.circle,
-                          ),
+                )
+              else
+                RiderAvatar(
+                  rider: other,
+                  hue: chat.avatarHue,
+                  size: 46,
+                  showOnline: true,
+                ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
                           child: Text(
-                            '${chat.unread}',
-                            style: AppText.body(
-                              11.5,
-                              weight: FontWeight.w800,
-                              color: Colors.white,
-                              height: 1.0,
-                            ),
+                            chat.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.body(14.5, weight: FontWeight.w800),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          last == null ? '' : timeAgo(last.time),
+                          style: AppText.body(
+                            11,
+                            color: AppColors.textFaint,
+                            weight: FontWeight.w600,
                           ),
                         ),
                       ],
-                    ],
-                  ),
-                ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            last == null
+                                ? tr('Сообщений пока нет — напишите первым')
+                                : '$authorName${last.text}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.body(
+                              13,
+                              color: chat.unread > 0
+                                  ? AppColors.text.withValues(alpha: 0.9)
+                                  : AppColors.textDim,
+                              weight: chat.unread > 0
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        if (chat.unread > 0) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            constraints: const BoxConstraints(
+                              minWidth: 22,
+                              minHeight: 22,
+                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(
+                              color: AppColors.orange,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${chat.unread}',
+                              style: AppText.body(
+                                11.5,
+                                weight: FontWeight.w800,
+                                color: Colors.white,
+                                height: 1.0,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -309,17 +314,20 @@ class _CreateGroupFormState extends ConsumerState<_CreateGroupForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-         FieldLabel(tr('Название чата')),
+        FieldLabel(tr('Название чата')),
         TextField(
           controller: _title,
           maxLength: 40,
           textCapitalization: TextCapitalization.sentences,
-          decoration:  InputDecoration(
+          decoration: InputDecoration(
             hintText: tr('Например: Субботний выезд'),
             counterText: '',
           ),
         ),
-        FieldLabel(tr('Участники'), hint: tr('выбрано: {0}', [_members.length])),
+        FieldLabel(
+          tr('Участники'),
+          hint: tr('выбрано: {0}', [_members.length]),
+        ),
         for (final r in riders)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -368,7 +376,9 @@ class _CreateGroupFormState extends ConsumerState<_CreateGroupForm> {
         const SizedBox(height: 8),
         Center(
           child: Text(
-            tr('Чат сохранится на устройстве. Участники увидят сообщения после подключения сервера.'),
+            tr(
+              'Чат сохранится на устройстве. Участники увидят сообщения после подключения сервера.',
+            ),
             textAlign: TextAlign.center,
             style: AppText.body(11.5, color: AppColors.textFaint, height: 1.4),
           ),
