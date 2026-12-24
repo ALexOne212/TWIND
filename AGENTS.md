@@ -41,7 +41,7 @@
 ## Структура
 
 ```
-HANDOFF.md, ROADMAP.md, CHECKLIST.md, AGENTS.md — память и правила проекта
+HANDOFF.md, HANDOFF_PROMPT.md, ROADMAP.md, CHECKLIST.md, AGENTS.md — память, промт и правила проекта
 lib/
   main.dart                 — точка входа, инициализация
   app.dart                  — MaterialApp, тема, локализация

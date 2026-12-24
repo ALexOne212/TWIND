@@ -160,6 +160,7 @@ flutter build apk --release --dart-define-from-file=env/local.json
 
 - [`AGENTS.md`](AGENTS.md) — правила работы над проектом для людей и ИИ-агентов.
 - [`HANDOFF.md`](HANDOFF.md) — передача эстафеты: что сделано, чего нет, технические нюансы и следующие шаги.
+- [`HANDOFF_PROMPT.md`](HANDOFF_PROMPT.md) — готовый промт для продолжения работы в новой сессии ИИ.
 - [`ROADMAP.md`](ROADMAP.md) — главный файл входа: пульс проекта, этапы, среда, релизы, журнал сессий.
 - [`CHECKLIST.md`](CHECKLIST.md) — рабочий чек-лист задач и текущего прогресса.
 - [`TODO.md`](TODO.md) — исторический чек-лист выполнения по релизам.

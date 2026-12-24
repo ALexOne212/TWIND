@@ -24,7 +24,11 @@
   (exit 0); число тестов сверено по `test/*.dart` (70). `flutter analyze`/`flutter test`
   не перезапускались, т.к. Dart-код не менялся (последние прогоны после фикса синей точки:
   analyze — чисто, 70 тестов прошли; APK/установщик `+6` собраны из этого же кода).
-- **Git:** коммит `docs: handoff guide for the next AI and repo-local l10n check`.
+- **Готовый промт:** добавлен `HANDOFF_PROMPT.md` — текст для вставки в новую сессию
+  ИИ (состояние, первые действия, C-10/N-*, ограничения, формат отчёта). Ссылки — в
+  `HANDOFF.md`, `AGENTS.md`, `README.md`, `ROADMAP.md`.
+- **Git:** коммит `docs: handoff guide for the next AI and repo-local l10n check`;
+  затем отдельный коммит с `HANDOFF_PROMPT.md`.
 
 ---
 

@@ -468,6 +468,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\build_installer.ps1
 
 - [`AGENTS.md`](AGENTS.md) — обязательные правила для ИИ и разработчиков.
 - [`HANDOFF.md`](HANDOFF.md) — этот файл: эстафета, нюансы, что не сделано.
+- [`HANDOFF_PROMPT.md`](HANDOFF_PROMPT.md) — готовый промт для вставки в новую сессию ИИ.
 - [`ROADMAP.md`](ROADMAP.md) — «Пульс», паспорт, среда/команды, релизы, журнал сессий, риски.
 - [`CHECKLIST.md`](CHECKLIST.md) — операционные задачи `C-*`, `N-*`, `M-*`, `F-*`, `U-*`,
   `P0-*`, `P1-*`, `P2-*`, `P3-*`, `R-*` и галочки.
