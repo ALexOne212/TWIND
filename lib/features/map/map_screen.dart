@@ -702,7 +702,7 @@ class _MapScreenState extends ConsumerState<MapScreen>
       polylines.add(
         RidePolyline(
           points: planned.points,
-          color: planned.onRoads ? AppColors.green : AppColors.orange,
+          color: planned.onRoads ? AppColors.info : AppColors.orange,
           width: 8,
         ),
       );
@@ -890,6 +890,16 @@ class _MapScreenState extends ConsumerState<MapScreen>
                         color: AppColors.orange,
                         selected: _routeActive,
                         onTap: _toggleRouteMode,
+                      ),
+                      _LayerChip(
+                        label: tr('Пробки'),
+                        icon: Icons.traffic_rounded,
+                        color: AppColors.textDim,
+                        selected: false,
+                        onTap: () => showSnack(
+                          context,
+                          tr('Данные о пробках не подключены'),
+                        ),
                       ),
                       _LayerChip(
                         label: tr('Сборы'),
@@ -1139,38 +1149,26 @@ class _MapScreenState extends ConsumerState<MapScreen>
                               vertical: 11,
                             ),
                             decoration: BoxDecoration(
-                              color: settings.showOnMap
-                                  ? AppColors.green.withValues(alpha: 0.2)
-                                  : AppColors.card.withValues(alpha: 0.92),
+                              color: AppColors.card.withValues(alpha: 0.92),
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(
-                                color: settings.showOnMap
-                                    ? AppColors.green.withValues(alpha: 0.6)
-                                    : AppColors.stroke,
+                                color: AppColors.stroke,
                               ),
                             ),
                             child: Row(
                               children: [
                                 Icon(
-                                  settings.showOnMap
-                                      ? Icons.location_on_rounded
-                                      : Icons.location_off_rounded,
+                                  Icons.location_off_rounded,
                                   size: 18,
-                                  color: settings.showOnMap
-                                      ? AppColors.green
-                                      : AppColors.textDim,
+                                  color: AppColors.textDim,
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
-                                  settings.showOnMap
-                                      ? tr('Я на карте')
-                                      : tr('Только для меня'),
+                                  tr('Только для меня'),
                                   style: AppText.body(
                                     13,
                                     weight: FontWeight.w800,
-                                    color: settings.showOnMap
-                                        ? AppColors.green
-                                        : AppColors.text,
+                                    color: AppColors.text,
                                   ),
                                 ),
                               ],
@@ -1299,6 +1297,10 @@ class _MapScreenState extends ConsumerState<MapScreen>
                     style: AppText.body(18, weight: FontWeight.w800),
                   ),
                   _RouteBadge(onRoads: res.onRoads),
+                  Text(
+                    tr('Без учёта пробок'),
+                    style: AppText.body(11, color: AppColors.textDim),
+                  ),
                 ],
               ),
               if (!res.onRoads)

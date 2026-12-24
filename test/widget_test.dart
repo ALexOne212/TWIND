@@ -675,6 +675,15 @@ void main() {
     expect(find.text('Скорость: нет данных GPS'), findsOneWidget);
   });
 
+  testWidgets('map reports that traffic data is not connected', (tester) async {
+    final h = await pumpTwind(tester, initial: onboardedState());
+    h.router.go('/map');
+    await settle(tester);
+    await tester.tap(find.text('Пробки'));
+    await tester.pump();
+    expect(find.text('Данные о пробках не подключены'), findsOneWidget);
+  });
+
   testWidgets('map: explains a blocked location and retries after settings', (
     tester,
   ) async {
