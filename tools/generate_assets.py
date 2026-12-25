@@ -2,8 +2,9 @@
 
 Covers in assets/photos/ are kept only as legacy source art: the Flutter UI now
 draws flat vector covers (_CoverPatternPainter) and does not bundle that folder.
-Branding files written to assets/branding/ use the TWIND mark: an orange "W"
-with airflow strokes and a green dashed road line.
+Branding files written to assets/branding/ use the TWIND mark: a forward-leaning
+orange "W" ribbon on a dark graphite tile. Branding is produced by
+tools/generate_branding.py and called from here.
 Run: python tools/generate_assets.py
 """
 from __future__ import annotations
@@ -13,12 +14,10 @@ import os
 import random
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PHOTOS = os.path.join(ROOT, "assets", "photos")
-BRANDING = os.path.join(ROOT, "assets", "branding")
-FONTS = os.path.join(ROOT, "assets", "fonts")
 
 W, H = 1080, 1350
 
@@ -307,80 +306,17 @@ def make_cover(index: int, palette: dict) -> Image.Image:
     return out
 
 
-def make_icon():
-    size = 1024
-    img = Image.new("RGBA", (size, size), (11, 12, 16, 255))
-    d = ImageDraw.Draw(img)
-
-    def p(x, y):
-        return (size * x, size * y)
-
-    orange = (255, 91, 32, 255)
-    pts = [p(0.22, 0.28), p(0.38, 0.72), p(0.50, 0.48), p(0.62, 0.72), p(0.78, 0.28)]
-    w = int(size * 0.13)
-    d.line(pts, fill=orange, width=w, joint="curve")
-    r = w // 2
-    for x, y in pts:
-        d.ellipse([x - r, y - r, x + r, y + r], fill=orange)
-
-    white = (245, 246, 248, 235)
-    inner = [p(0.27, 0.35), p(0.385, 0.63), p(0.50, 0.44), p(0.615, 0.63), p(0.73, 0.35)]
-    d.line(inner, fill=white, width=int(size * 0.022), joint="curve")
-    r2 = int(size * 0.011)
-    for x, y in inner:
-        d.ellipse([x - r2, y - r2, x + r2, y + r2], fill=white)
-
-    green = (73, 229, 165, 255)
-    y = size * 0.855
-    hh = size * 0.024
-    for x0, x1, col in [
-        (0.22, 0.43, green),
-        (0.47, 0.53, (73, 229, 165, 150)),
-        (0.57, 0.78, green),
-    ]:
-        d.rounded_rectangle(
-            [size * x0, y - hh / 2, size * x1, y + hh / 2], radius=hh / 2, fill=col
-        )
-    return img
-
-
-def make_splash():
-    size = 1152
-    img = Image.new("RGBA", (size, size), (11, 12, 16, 255))
-    icon = make_icon().resize((640, 640), Image.LANCZOS)
-    img.paste(icon, (256, 170), icon)
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle(
-        [size * 0.34, size * 0.74, size * 0.66, size * 0.748],
-        radius=size * 0.004,
-        fill=(255, 91, 32, 255),
-    )
-    try:
-        font = ImageFont.truetype(os.path.join(FONTS, "Unbounded.ttf"), 92)
-        d.text((size / 2, size * 0.84), "TWIND", font=font, anchor="mm",
-               fill=(255, 255, 255, 255))
-        small = ImageFont.truetype(os.path.join(FONTS, "Manrope.ttf"), 32)
-        d.text((size / 2, size * 0.92), "ДОРОГА НАЧИНАЕТСЯ ЗДЕСЬ", font=small, anchor="mm",
-               fill=(255, 91, 32, 230))
-    except Exception as exc:  # pragma: no cover
-        print("font error", exc)
-    return img
-
-
 def main():
     os.makedirs(PHOTOS, exist_ok=True)
-    os.makedirs(BRANDING, exist_ok=True)
     for i, palette in enumerate(PALETTES, start=1):
         img = make_cover(i, palette)
         path = os.path.join(PHOTOS, f"cover_{i:02d}.jpg")
         img.save(path, "JPEG", quality=86, optimize=True)
         print("wrote", path, os.path.getsize(path) // 1024, "KB")
-    icon = make_icon()
-    icon.save(os.path.join(BRANDING, "app_icon.png"))
-    icon.resize((512, 512), Image.LANCZOS).save(os.path.join(BRANDING, "app_icon_512.png"))
-    splash = make_splash()
-    splash.save(os.path.join(BRANDING, "splash.png"))
-    print("branding written")
+    # Branding (logo, splash, Android launcher icons) lives in its own tool.
+    from generate_branding import main as branding_main
+
+    branding_main()
 
 
 if __name__ == "__main__":

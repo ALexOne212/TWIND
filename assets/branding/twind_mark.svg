@@ -1,25 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="TWIND mark">
   <defs>
-    <linearGradient id="twindOrange" x1="140" y1="260" x2="884" y2="820" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#FF8A5C"/>
-      <stop offset="0.45" stop-color="#FF5B20"/>
-      <stop offset="1" stop-color="#E8450F"/>
+    <linearGradient id="twindOrange" x1="110" y1="150" x2="900" y2="800" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFB25F"/>
+      <stop offset="0.45" stop-color="#FF6A22"/>
+      <stop offset="1" stop-color="#E84510"/>
     </linearGradient>
   </defs>
-
-  <!-- W: two air streams meeting in a V-engine, with wing-like outer tips. -->
-  <path d="M 138 296 L 338 770 L 512 494 L 686 770 L 886 296"
-        fill="none" stroke="url(#twindOrange)" stroke-width="118"
-        stroke-linecap="round" stroke-linejoin="round"/>
-
-  <!-- Inner air streams: a quieter second pair of lines, like slipstream. -->
-  <path d="M 238 300 L 392 620" fill="none" stroke="#F5F6F8" stroke-width="22"
-        stroke-linecap="round" opacity="0.92"/>
-  <path d="M 786 300 L 632 620" fill="none" stroke="#F5F6F8" stroke-width="22"
-        stroke-linecap="round" opacity="0.92"/>
-
-  <!-- Road: a precise green base line with a centre gap. -->
-  <path d="M 196 884 H 438" fill="none" stroke="#49E5A5" stroke-width="26" stroke-linecap="round"/>
-  <path d="M 586 884 H 828" fill="none" stroke="#49E5A5" stroke-width="26" stroke-linecap="round"/>
-  <path d="M 490 884 H 534" fill="none" stroke="#49E5A5" stroke-width="26" stroke-linecap="round" opacity="0.45"/>
+  <g transform="translate(9.5 27.5) scale(1.9)">
+    <path d="M 100.5 150.0 L 181.7 360.0 L 257.9 232.0 L 313.7 360.0 L 428.5 150.0" fill="none" stroke="url(#twindOrange)" stroke-width="82"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>

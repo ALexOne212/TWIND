@@ -1,11 +1,9 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart' as ll;
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 
@@ -263,7 +261,6 @@ class _RideMapState extends State<RideMap> {
   bool _ready = false;
   bool _pendingFit = false;
   int _viewRetries = 0;
-  bool _vectorFailed = false;
 
   GeoBounds get _bounds => widget.bounds ?? GeoBounds.city();
 
@@ -345,15 +342,10 @@ class _RideMapState extends State<RideMap> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.vector && !_vectorFailed &&
+    if (widget.vector &&
         !Platform.environment.containsKey('FLUTTER_TEST') &&
         (Platform.isAndroid || Platform.isIOS)) {
-      return _VectorRideMap(
-        map: widget,
-        onFallback: () {
-          if (mounted) setState(() => _vectorFailed = true);
-        },
-      );
+      return _VectorRideMap(map: widget);
     }
     final initial = widget.fitAll
         ? _centerOf(_bounds)
@@ -536,151 +528,57 @@ const String _vectorDarkStyleUrl = 'https://tiles.openfreemap.org/styles/dark';
 const String _vectorLightStyleUrl =
     'https://tiles.openfreemap.org/styles/positron';
 
-/// Loads the OpenFreeMap style in Dart and resolves its TileJSON locally so
-/// the native map only receives a complete style. It also asks the phone to
-/// fetch a real vector tile first: when the vector endpoint is unreachable
-/// (or the phone is offline) it returns null and the caller switches to the
-/// proven raster OpenStreetMap basemap instead of leaving a black canvas.
-Future<String?> loadOpenFreeMapStyle({
-  required bool dark,
-  http.Client? client,
-}) async {
-  final ownClient = client == null;
-  final c = client ?? http.Client();
-  const timeout = Duration(seconds: 8);
-  const headers = {'User-Agent': PlacesService.userAgent};
-  try {
-    final styleUri = Uri.parse(
-      dark ? _vectorDarkStyleUrl : _vectorLightStyleUrl,
-    );
-    final styleResponse = await c.get(styleUri, headers: headers).timeout(timeout);
-    if (styleResponse.statusCode != 200) return null;
-    final decoded = jsonDecode(utf8.decode(styleResponse.bodyBytes));
-    if (decoded is! Map<String, dynamic>) return null;
-    final style = decoded;
-    final sources = (style['sources'] as Map?)?.cast<String, dynamic>() ?? {};
-    for (final source in sources.values.whereType<Map>()) {
-      final url = source['url'];
-      if (url is! String || url.isEmpty) continue;
-      final tileJsonUri = styleUri.resolve(url);
-      final tileJsonResponse = await c
-          .get(tileJsonUri, headers: headers)
-          .timeout(timeout);
-      if (tileJsonResponse.statusCode != 200) return null;
-      final tileJsonDecoded = jsonDecode(
-        utf8.decode(tileJsonResponse.bodyBytes),
-      );
-      if (tileJsonDecoded is! Map<String, dynamic>) return null;
-      final tiles = tileJsonDecoded['tiles'];
-      if (tiles is! List || tiles.isEmpty) return null;
-      source.remove('url');
-      source['tiles'] = tiles;
-      for (final key in [
-        'minzoom',
-        'maxzoom',
-        'bounds',
-        'attribution',
-        'scheme',
-      ]) {
-        if (tileJsonDecoded[key] != null) source[key] = tileJsonDecoded[key];
-      }
-    }
-    // Probe the vector source when there is one: it draws the roads and
-    // labels, whereas the decorative raster relief layer alone does not prove
-    // that the vector map can render on this device/network.
-    Map? probeSource;
-    for (final source in sources.values.whereType<Map>()) {
-      final tiles = source['tiles'];
-      if (source['type'] == 'vector' && tiles is List && tiles.isNotEmpty) {
-        probeSource = source;
-        break;
-      }
-    }
-    if (probeSource == null) {
-      for (final source in sources.values.whereType<Map>()) {
-        final tiles = source['tiles'];
-        if (tiles is List && tiles.isNotEmpty) {
-          probeSource = source;
-          break;
-        }
-      }
-    }
-    final tiles = probeSource?['tiles'];
-    if (tiles is! List || tiles.first is! String) return null;
-    final template = tiles.first as String;
-    final tileUri = Uri.parse(
-      template
-          .replaceAll('{z}', '0')
-          .replaceAll('{x}', '0')
-          .replaceAll('{y}', '0')
-          .replaceAll('{s}', 'a'),
-    );
-    final tileResponse = await c.get(tileUri, headers: headers).timeout(timeout);
-    if (tileResponse.statusCode != 200 || tileResponse.bodyBytes.isEmpty) {
-      return null;
-    }
-    return jsonEncode(style);
-  } catch (_) {
-    return null;
-  } finally {
-    if (ownClient) c.close();
-  }
-}
+/// OpenFreeMap vector style used by the native map. The native renderer
+/// fetches the style, its TileJSON and vector tiles itself, so the phone keeps
+/// the full dark vector look instead of falling back to the old raster map.
+String openFreeMapStyleUrl({required bool dark}) =>
+    dark ? _vectorDarkStyleUrl : _vectorLightStyleUrl;
 
 /// Native vector basemap with Flutter overlays, retaining the existing marker UI.
 class _VectorRideMap extends StatefulWidget {
-  const _VectorRideMap({required this.map, required this.onFallback});
+  const _VectorRideMap({required this.map});
   final RideMap map;
-  final VoidCallback onFallback;
   @override
   State<_VectorRideMap> createState() => _VectorRideMapState();
 }
 
 class _VectorRideMapState extends State<_VectorRideMap> {
+  static const Duration _loadTimeout = Duration(seconds: 25);
+
   ml.MapLibreMapController? _controller;
   bool _styleReady = false;
+  bool _loadError = false;
   bool _projecting = false;
   bool _projectionPending = false;
-  bool _fallbackTriggered = false;
   int _lineRevision = 0;
-  int _styleGeneration = 0;
-  String? _styleJson;
+  int _mapKey = 0;
   Timer? _loadTimer;
   List<math.Point<num>> _positions = [];
 
   @override
   void initState() {
     super.initState();
-    _startLoadWatchdog();
-    _prepareStyle();
+    _startLoadTimer();
   }
 
-  void _startLoadWatchdog() {
+  void _startLoadTimer() {
     _loadTimer?.cancel();
-    _loadTimer = Timer(const Duration(seconds: 12), _useFallback);
+    _loadTimer = Timer(_loadTimeout, () {
+      if (!mounted || _styleReady) return;
+      setState(() => _loadError = true);
+    });
   }
 
-  Future<void> _prepareStyle() async {
-    final generation = ++_styleGeneration;
-    final style = await loadOpenFreeMapStyle(dark: widget.map.darkTiles);
-    if (!mounted || generation != _styleGeneration || _fallbackTriggered) {
-      return;
-    }
-    if (style == null) {
-      _useFallback();
-      return;
-    }
-    // Give the native style/tile load its own window after our probe passed.
-    _startLoadWatchdog();
-    setState(() => _styleJson = style);
-  }
-
-  void _useFallback() {
-    if (_fallbackTriggered || !mounted) return;
-    _fallbackTriggered = true;
-    _styleGeneration++;
+  void _retry() {
     _loadTimer?.cancel();
-    widget.onFallback();
+    setState(() {
+      _controller = null;
+      _styleReady = false;
+      _loadError = false;
+      _positions = [];
+      _mapKey++;
+    });
+    _startLoadTimer();
   }
 
   @override
@@ -699,10 +597,14 @@ class _VectorRideMapState extends State<_VectorRideMap> {
   void didUpdateWidget(covariant _VectorRideMap oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.map.darkTiles != widget.map.darkTiles) {
-      _styleReady = false;
-      _styleJson = null;
-      _startLoadWatchdog();
-      _prepareStyle();
+      _loadTimer?.cancel();
+      setState(() {
+        _styleReady = false;
+        _loadError = false;
+        _positions = [];
+        _mapKey++;
+      });
+      _startLoadTimer();
     }
     final a = oldWidget.map, b = widget.map;
     if (a.focus != b.focus || a.focusNonce != b.focusNonce ||
@@ -774,22 +676,13 @@ class _VectorRideMapState extends State<_VectorRideMap> {
   Widget build(BuildContext context) {
     final map = widget.map;
     final focus = map.focus ?? map.userPos ?? kCityCenter;
-    final style = _styleJson;
-    if (style == null) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(map.borderRadius),
-        child: const ColoredBox(
-          color: AppColors.bg,
-          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-        ),
-      );
-    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(map.borderRadius),
       child: Stack(children: [
+        const Positioned.fill(child: ColoredBox(color: AppColors.bg)),
         Positioned.fill(child: ml.MapLibreMap(
-          key: ValueKey(map.darkTiles),
-          styleString: style,
+          key: ValueKey('${map.darkTiles}-$_mapKey'),
+          styleString: openFreeMapStyleUrl(dark: map.darkTiles),
           initialCameraPosition: ml.CameraPosition(target: _latLng(focus), zoom: map.focusZoom),
           minMaxZoomPreference: ml.MinMaxZoomPreference(map.minZoom, map.maxZoom),
           scrollGesturesEnabled: map.interactive,
@@ -798,10 +691,17 @@ class _VectorRideMapState extends State<_VectorRideMap> {
           tiltGesturesEnabled: false,
           compassEnabled: false,
           attributionEnabled: false,
-          onMapCreated: (controller) { _controller = controller; _styleReady = false; },
+          onMapCreated: (controller) {
+            _controller = controller;
+            _styleReady = false;
+          },
           onStyleLoadedCallback: () {
             _loadTimer?.cancel();
-            _styleReady = true;
+            if (!mounted) return;
+            setState(() {
+              _styleReady = true;
+              _loadError = false;
+            });
             _applyCamera();
             _drawLines();
             _projectMarkers();
@@ -830,6 +730,67 @@ class _VectorRideMapState extends State<_VectorRideMap> {
             child: MapZoomControls(
               onZoomIn: () => _controller?.animateCamera(ml.CameraUpdate.zoomIn()),
               onZoomOut: () => _controller?.animateCamera(ml.CameraUpdate.zoomOut()),
+            ),
+          ),
+        if (!_styleReady && !_loadError)
+          Positioned.fill(
+            child: ColoredBox(
+              color: AppColors.bg,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(
+                      width: 26,
+                      height: 26,
+                      child: CircularProgressIndicator(strokeWidth: 2.4),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      tr('Загружаем карту…'),
+                      style: AppText.body(13, color: AppColors.textDim),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (_loadError)
+          Positioned.fill(
+            child: ColoredBox(
+              color: AppColors.bg.withValues(alpha: 0.72),
+              child: Center(
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 28),
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: AppColors.stroke),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.cloud_off_rounded,
+                        size: 30,
+                        color: AppColors.textDim,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        tr('Карта не загрузилась. Проверьте интернет и повторите.'),
+                        textAlign: TextAlign.center,
+                        style: AppText.body(13.5, weight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: _retry,
+                        child: Text(tr('Повторить')),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
         Positioned(right: map.attributionInsets.right, bottom: map.attributionInsets.bottom,

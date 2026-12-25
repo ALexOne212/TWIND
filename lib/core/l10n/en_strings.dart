@@ -1274,6 +1274,9 @@ const Map<String, String> enStrings = {
       'Data © OpenStreetMap contributors · Overpass API',
   'Данные точки — OpenStreetMap. Уточняйте часы работы и режим перед выездом.': 'Place data comes from OpenStreetMap. Check opening hours before you ride.',
   'Загружаем места OpenStreetMap…': 'Loading OpenStreetMap places…',
+  'Загружаем карту…': 'Loading map…',
+  'Карта не загрузилась. Проверьте интернет и повторите.':
+      'The map failed to load. Check your internet connection and try again.',
   'Загрузка мест OpenStreetMap…': 'Loading OpenStreetMap places…',
   'Запрос к Overpass API идёт с устройства без ключей и аккаунтов.': 'The Overpass API request is sent from the device without keys or accounts.',
   'Кольцо от вашей точки': 'Loop from your point',

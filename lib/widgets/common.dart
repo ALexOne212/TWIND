@@ -65,30 +65,52 @@ class AppLogo extends StatelessWidget {
   }
 }
 
-/// Two intersecting routes: the central gap keeps the junction legible at size.
+/// Forward-leaning W built from one continuous rounded ribbon.
 class _TwindMarkPainter extends CustomPainter {
   _TwindMarkPainter({required this.color});
   final Color color;
+
+  static const _raw = <Offset>[
+    Offset(92, 150),
+    Offset(190, 360),
+    Offset(256, 232),
+    Offset(322, 360),
+    Offset(420, 150),
+  ];
 
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
+    // Same forward lean as the launcher icon / SVG brand mark.
+    Offset point(Offset p) {
+      final x = p.dx + (256 - p.dy) * 0.08;
+      return Offset(x / 512 * w, p.dy / 512 * h);
+    }
+
+    final path = Path()..moveTo(point(_raw.first).dx, point(_raw.first).dy);
+    for (final p in _raw.skip(1)) {
+      final q = point(p);
+      path.lineTo(q.dx, q.dy);
+    }
+    final light = color == AppColors.orange
+        ? const Color(0xFFFFB25F)
+        : Color.lerp(color, Colors.white, 0.38)!;
+    final deep = color == AppColors.orange
+        ? const Color(0xFFE84510)
+        : Color.lerp(color, Colors.black, 0.16)!;
     final stroke = Paint()
-      ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.17
+      ..strokeWidth = w * 0.160
       ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final first = Path()
-      ..moveTo(w * 0.15, h * 0.18)
-      ..cubicTo(w * 0.38, h * 0.18, w * 0.40, h * 0.82, w * 0.85, h * 0.82);
-    final second = Path()
-      ..moveTo(w * 0.85, h * 0.18)
-      ..cubicTo(w * 0.63, h * 0.18, w * 0.57, h * 0.82, w * 0.15, h * 0.82);
-    canvas.drawPath(first, stroke);
-    canvas.drawPath(second, stroke..color = color.withValues(alpha: 0.68));
-    canvas.drawCircle(Offset(w * 0.5, h * 0.5), w * 0.075, Paint()..color = AppColors.text);
+      ..strokeJoin = StrokeJoin.round
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [light, color, deep],
+        stops: const [0.0, 0.45, 1.0],
+      ).createShader(Rect.fromLTWH(0, 0, w, h));
+    canvas.drawPath(path, stroke);
   }
 
   @override
