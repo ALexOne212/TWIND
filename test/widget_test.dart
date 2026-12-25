@@ -585,6 +585,7 @@ void main() {
     expect(tile.fallbackUrl, kOsmFallbackTileUrl);
     expect(tile.urlTemplate, isNot(contains('cartocdn')));
     expect(find.text('© OpenStreetMap contributors'), findsOneWidget);
+    expect(find.byType(MapZoomControls), findsOneWidget);
     expect(
       find.ancestor(
         of: find.byType(TileLayer),

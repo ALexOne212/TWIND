@@ -1,8 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart' as ll;
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 
@@ -260,6 +263,7 @@ class _RideMapState extends State<RideMap> {
   bool _ready = false;
   bool _pendingFit = false;
   int _viewRetries = 0;
+  bool _vectorFailed = false;
 
   GeoBounds get _bounds => widget.bounds ?? GeoBounds.city();
 
@@ -341,9 +345,15 @@ class _RideMapState extends State<RideMap> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.vector && !Platform.environment.containsKey('FLUTTER_TEST') &&
+    if (widget.vector && !_vectorFailed &&
+        !Platform.environment.containsKey('FLUTTER_TEST') &&
         (Platform.isAndroid || Platform.isIOS)) {
-      return _VectorRideMap(map: widget);
+      return _VectorRideMap(
+        map: widget,
+        onFallback: () {
+          if (mounted) setState(() => _vectorFailed = true);
+        },
+      );
     }
     final initial = widget.fitAll
         ? _centerOf(_bounds)
@@ -456,6 +466,31 @@ class _RideMapState extends State<RideMap> {
               ],
             ),
           ),
+          if (widget.showZoomControls && widget.interactive)
+            Positioned(
+              right: 16,
+              top: 220,
+              child: MapZoomControls(
+                onZoomIn: () {
+                  final cam = _map.camera;
+                  _map.move(
+                    cam.center,
+                    (cam.zoom + 1)
+                        .clamp(widget.minZoom, widget.maxZoom)
+                        .toDouble(),
+                  );
+                },
+                onZoomOut: () {
+                  final cam = _map.camera;
+                  _map.move(
+                    cam.center,
+                    (cam.zoom - 1)
+                        .clamp(widget.minZoom, widget.maxZoom)
+                        .toDouble(),
+                  );
+                },
+              ),
+            ),
           // Required attribution for OpenStreetMap data and tiles.
           Positioned(
             right: widget.attributionInsets.right,
@@ -497,10 +532,106 @@ class _RideMapState extends State<RideMap> {
       ll.LatLng((b.minLat + b.maxLat) / 2, (b.minLng + b.maxLng) / 2);
 }
 
+const String _vectorDarkStyleUrl = 'https://tiles.openfreemap.org/styles/dark';
+const String _vectorLightStyleUrl =
+    'https://tiles.openfreemap.org/styles/positron';
+
+/// Loads the OpenFreeMap style in Dart and resolves its TileJSON locally so
+/// the native map only receives a complete style. It also asks the phone to
+/// fetch a real vector tile first: when the vector endpoint is unreachable
+/// (or the phone is offline) it returns null and the caller switches to the
+/// proven raster OpenStreetMap basemap instead of leaving a black canvas.
+Future<String?> loadOpenFreeMapStyle({
+  required bool dark,
+  http.Client? client,
+}) async {
+  final ownClient = client == null;
+  final c = client ?? http.Client();
+  const timeout = Duration(seconds: 8);
+  const headers = {'User-Agent': PlacesService.userAgent};
+  try {
+    final styleUri = Uri.parse(
+      dark ? _vectorDarkStyleUrl : _vectorLightStyleUrl,
+    );
+    final styleResponse = await c.get(styleUri, headers: headers).timeout(timeout);
+    if (styleResponse.statusCode != 200) return null;
+    final decoded = jsonDecode(utf8.decode(styleResponse.bodyBytes));
+    if (decoded is! Map<String, dynamic>) return null;
+    final style = decoded;
+    final sources = (style['sources'] as Map?)?.cast<String, dynamic>() ?? {};
+    for (final source in sources.values.whereType<Map>()) {
+      final url = source['url'];
+      if (url is! String || url.isEmpty) continue;
+      final tileJsonUri = styleUri.resolve(url);
+      final tileJsonResponse = await c
+          .get(tileJsonUri, headers: headers)
+          .timeout(timeout);
+      if (tileJsonResponse.statusCode != 200) return null;
+      final tileJsonDecoded = jsonDecode(
+        utf8.decode(tileJsonResponse.bodyBytes),
+      );
+      if (tileJsonDecoded is! Map<String, dynamic>) return null;
+      final tiles = tileJsonDecoded['tiles'];
+      if (tiles is! List || tiles.isEmpty) return null;
+      source.remove('url');
+      source['tiles'] = tiles;
+      for (final key in [
+        'minzoom',
+        'maxzoom',
+        'bounds',
+        'attribution',
+        'scheme',
+      ]) {
+        if (tileJsonDecoded[key] != null) source[key] = tileJsonDecoded[key];
+      }
+    }
+    // Probe the vector source when there is one: it draws the roads and
+    // labels, whereas the decorative raster relief layer alone does not prove
+    // that the vector map can render on this device/network.
+    Map? probeSource;
+    for (final source in sources.values.whereType<Map>()) {
+      final tiles = source['tiles'];
+      if (source['type'] == 'vector' && tiles is List && tiles.isNotEmpty) {
+        probeSource = source;
+        break;
+      }
+    }
+    if (probeSource == null) {
+      for (final source in sources.values.whereType<Map>()) {
+        final tiles = source['tiles'];
+        if (tiles is List && tiles.isNotEmpty) {
+          probeSource = source;
+          break;
+        }
+      }
+    }
+    final tiles = probeSource?['tiles'];
+    if (tiles is! List || tiles.first is! String) return null;
+    final template = tiles.first as String;
+    final tileUri = Uri.parse(
+      template
+          .replaceAll('{z}', '0')
+          .replaceAll('{x}', '0')
+          .replaceAll('{y}', '0')
+          .replaceAll('{s}', 'a'),
+    );
+    final tileResponse = await c.get(tileUri, headers: headers).timeout(timeout);
+    if (tileResponse.statusCode != 200 || tileResponse.bodyBytes.isEmpty) {
+      return null;
+    }
+    return jsonEncode(style);
+  } catch (_) {
+    return null;
+  } finally {
+    if (ownClient) c.close();
+  }
+}
+
 /// Native vector basemap with Flutter overlays, retaining the existing marker UI.
 class _VectorRideMap extends StatefulWidget {
-  const _VectorRideMap({required this.map});
+  const _VectorRideMap({required this.map, required this.onFallback});
   final RideMap map;
+  final VoidCallback onFallback;
   @override
   State<_VectorRideMap> createState() => _VectorRideMapState();
 }
@@ -510,8 +641,53 @@ class _VectorRideMapState extends State<_VectorRideMap> {
   bool _styleReady = false;
   bool _projecting = false;
   bool _projectionPending = false;
+  bool _fallbackTriggered = false;
   int _lineRevision = 0;
+  int _styleGeneration = 0;
+  String? _styleJson;
+  Timer? _loadTimer;
   List<math.Point<num>> _positions = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _startLoadWatchdog();
+    _prepareStyle();
+  }
+
+  void _startLoadWatchdog() {
+    _loadTimer?.cancel();
+    _loadTimer = Timer(const Duration(seconds: 12), _useFallback);
+  }
+
+  Future<void> _prepareStyle() async {
+    final generation = ++_styleGeneration;
+    final style = await loadOpenFreeMapStyle(dark: widget.map.darkTiles);
+    if (!mounted || generation != _styleGeneration || _fallbackTriggered) {
+      return;
+    }
+    if (style == null) {
+      _useFallback();
+      return;
+    }
+    // Give the native style/tile load its own window after our probe passed.
+    _startLoadWatchdog();
+    setState(() => _styleJson = style);
+  }
+
+  void _useFallback() {
+    if (_fallbackTriggered || !mounted) return;
+    _fallbackTriggered = true;
+    _styleGeneration++;
+    _loadTimer?.cancel();
+    widget.onFallback();
+  }
+
+  @override
+  void dispose() {
+    _loadTimer?.cancel();
+    super.dispose();
+  }
 
   ml.LatLng _latLng(GeoPoint p) => ml.LatLng(p.lat, p.lng);
   List<GeoPoint> get _points => [
@@ -522,6 +698,12 @@ class _VectorRideMapState extends State<_VectorRideMap> {
   @override
   void didUpdateWidget(covariant _VectorRideMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.map.darkTiles != widget.map.darkTiles) {
+      _styleReady = false;
+      _styleJson = null;
+      _startLoadWatchdog();
+      _prepareStyle();
+    }
     final a = oldWidget.map, b = widget.map;
     if (a.focus != b.focus || a.focusNonce != b.focusNonce ||
         a.bounds != b.bounds || a.fitAll != b.fitAll ||
@@ -592,12 +774,22 @@ class _VectorRideMapState extends State<_VectorRideMap> {
   Widget build(BuildContext context) {
     final map = widget.map;
     final focus = map.focus ?? map.userPos ?? kCityCenter;
+    final style = _styleJson;
+    if (style == null) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(map.borderRadius),
+        child: const ColoredBox(
+          color: AppColors.bg,
+          child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+      );
+    }
     return ClipRRect(
       borderRadius: BorderRadius.circular(map.borderRadius),
       child: Stack(children: [
         Positioned.fill(child: ml.MapLibreMap(
           key: ValueKey(map.darkTiles),
-          styleString: map.darkTiles ? 'https://tiles.openfreemap.org/styles/dark' : 'https://tiles.openfreemap.org/styles/positron',
+          styleString: style,
           initialCameraPosition: ml.CameraPosition(target: _latLng(focus), zoom: map.focusZoom),
           minMaxZoomPreference: ml.MinMaxZoomPreference(map.minZoom, map.maxZoom),
           scrollGesturesEnabled: map.interactive,
@@ -607,7 +799,13 @@ class _VectorRideMapState extends State<_VectorRideMap> {
           compassEnabled: false,
           attributionEnabled: false,
           onMapCreated: (controller) { _controller = controller; _styleReady = false; },
-          onStyleLoadedCallback: () { _styleReady = true; _applyCamera(); _drawLines(); _projectMarkers(); },
+          onStyleLoadedCallback: () {
+            _loadTimer?.cancel();
+            _styleReady = true;
+            _applyCamera();
+            _drawLines();
+            _projectMarkers();
+          },
           onCameraMove: (_) => _projectMarkers(),
           onCameraIdle: _projectMarkers,
           onMapClick: (_, point) => map.onTapGeo?.call(GeoPoint(point.latitude, point.longitude)),

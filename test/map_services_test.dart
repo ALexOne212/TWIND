@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:rideon/core/services/location_service.dart';
 import 'package:rideon/core/services/routing_service.dart';
 import 'package:rideon/data/models.dart';
+import 'package:rideon/widgets/ride_map.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -131,6 +132,92 @@ void main() {
       final res = await RoutingService(client: client)
           .route(const [GeoPoint(15.101, 16.202), GeoPoint(15.303, 16.404)]);
       expect(res, isNull);
+    });
+  });
+
+  group('Vector map style', () {
+    test('resolves TileJSON into an embedded style and probes vector tiles', () async {
+      final probed = <String>[];
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/styles/dark') {
+          return http.Response(jsonEncode({
+            'version': 8,
+            'sources': {
+              'relief': {
+                'type': 'raster',
+                'tiles': [
+                  'https://tiles.openfreemap.org/natural_earth/ne2sr/{z}/{x}/{y}.png',
+                ],
+              },
+              'base': {
+                'type': 'vector',
+                'url': 'https://tiles.openfreemap.org/planet',
+              },
+            },
+            'layers': [],
+          }), 200);
+        }
+        if (path == '/planet') {
+          return http.Response(jsonEncode({
+            'tiles': ['https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf'],
+            'minzoom': 0,
+            'maxzoom': 14,
+          }), 200);
+        }
+        if (path.startsWith('/planet/')) {
+          probed.add(request.url.toString());
+          return http.Response.bytes([1], 200);
+        }
+        if (path.startsWith('/natural_earth/')) {
+          probed.add(request.url.toString());
+          return http.Response.bytes([1], 200);
+        }
+        return http.Response('not found', 404);
+      });
+      final raw = await loadOpenFreeMapStyle(dark: true, client: client);
+      expect(raw, isNotNull);
+      final style = jsonDecode(raw!) as Map<String, dynamic>;
+      final source = (style['sources'] as Map)['base'] as Map;
+      expect(source.containsKey('url'), isFalse);
+      expect(source['tiles'], isNotEmpty);
+      expect(probed, ['https://tiles.openfreemap.org/planet/0/0/0.pbf']);
+    });
+
+    test('returns null when vector tiles fail even if relief tiles work', () async {
+      final client = MockClient((request) async {
+        final path = request.url.path;
+        if (path == '/styles/dark') {
+          return http.Response(jsonEncode({
+            'version': 8,
+            'sources': {
+              'relief': {
+                'type': 'raster',
+                'tiles': [
+                  'https://tiles.openfreemap.org/natural_earth/ne2sr/{z}/{x}/{y}.png',
+                ],
+              },
+              'base': {
+                'type': 'vector',
+                'tiles': ['https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf'],
+              },
+            },
+            'layers': [],
+          }), 200);
+        }
+        if (path.startsWith('/natural_earth/')) {
+          return http.Response.bytes([1], 200);
+        }
+        return http.Response('offline', 503);
+      });
+      expect(await loadOpenFreeMapStyle(dark: true, client: client), isNull);
+    });
+
+    test('returns null when the style itself is unreachable', () async {
+      final client = MockClient((request) async {
+        return http.Response('offline', 503);
+      });
+      expect(await loadOpenFreeMapStyle(dark: true, client: client), isNull);
     });
   });
 }

@@ -13,8 +13,22 @@ class RideOnApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(appControllerProvider).settings;
-    final lang = settings.language;
+    // Rebuild the app shell only when something the shell actually renders
+    // changes, not on every location/message/place update.
+    final appearance = ref.watch(
+      appControllerProvider.select(
+        (s) => (
+          s.settings.language,
+          s.settings.glowColor,
+          s.settings.glowStrength,
+          s.settings.glassOpacity,
+          s.settings.reduceEffects,
+          s.settings.backgroundTone,
+        ),
+      ),
+    );
+    final settings = ref.read(appControllerProvider).settings;
+    final lang = appearance.$1;
     setL10nLanguage(lang);
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
