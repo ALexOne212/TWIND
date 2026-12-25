@@ -1,5 +1,25 @@
 # TWIND — журнал прогресса
 
+## 25 декабря 2026 · релиз 0.1.0+17: маркеры синхронизированы с камерой карты
+
+- `lib/widgets/ride_map.dart`: удалён асинхронный `_projectMarkers()` с
+  `toScreenLocationBatch`. У `MapLibreMap` включено `trackCameraPosition: true`,
+  события `onCameraMove`/`onCameraIdle` обновляют `ValueNotifier<CameraPosition?>`;
+  `_VectorMarkerOverlay` пересчитывает позиции маркеров и синей точки синхронно в
+  каждом кадре движения камеры. Стиль OpenFreeMap, подложка, кнопки зума, линии,
+  загрузка/ошибка и тапы не изменялись.
+- `lib/core/utils/geo.dart`: добавлена `projectGeoPointToScreen()` — Web Mercator
+  проекция, повторяющая формулу MapLibre Native (мир 512 px на zoom 0, масштаб
+  `2^zoom`, центр вьюпорта, bearing, обёртка долготы).
+- `test/map_services_test.dart`: 4 теста проекции маркеров.
+- Проверено: `flutter analyze` — чисто, `flutter test` — 83 теста, `check_l10n.py` —
+  `keys 1217 literals 1150 missing 0`; собран `releases/twind-v0.1.0+17-release.apk`
+  (93 308 777 байт, SHA-256
+  `3a317dd437e718fb27057b64cd35852da1dc614bbd06cdd6d5cea2a39f09739c`), проверены
+  versionCode 17, пакет, `MainActivity` и подпись v2.
+- Остаётся: проверить плавность маркеров при прокрутке/зуме на реальном телефоне;
+  без устройства визуальная проверка нативного MapLibre невозможна.
+
 ## 25 декабря 2026 · релиз 0.1.0+16: тёмная векторная карта и новый логотип
 
 - `lib/widgets/ride_map.dart`: убраны предварительная проверка стиля в Dart и

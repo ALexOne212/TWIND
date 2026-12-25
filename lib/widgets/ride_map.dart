@@ -548,17 +548,39 @@ class _VectorRideMapState extends State<_VectorRideMap> {
   ml.MapLibreMapController? _controller;
   bool _styleReady = false;
   bool _loadError = false;
-  bool _projecting = false;
-  bool _projectionPending = false;
   int _lineRevision = 0;
   int _mapKey = 0;
   Timer? _loadTimer;
-  List<math.Point<num>> _positions = [];
+  late final ValueNotifier<ml.CameraPosition?> _camera;
 
   @override
   void initState() {
     super.initState();
+    _camera = ValueNotifier<ml.CameraPosition?>(_initialCamera(widget.map));
     _startLoadTimer();
+  }
+
+  ml.CameraPosition _initialCamera(RideMap map) {
+    final focus = map.focus ?? map.userPos ?? kCityCenter;
+    return ml.CameraPosition(target: _latLng(focus), zoom: map.focusZoom);
+  }
+
+  void _setCamera(ml.CameraPosition? position) {
+    if (position == null) return;
+    final old = _camera.value;
+    if (old != null &&
+        old.target.latitude == position.target.latitude &&
+        old.target.longitude == position.target.longitude &&
+        old.zoom == position.zoom &&
+        old.bearing == position.bearing &&
+        old.tilt == position.tilt) {
+      return;
+    }
+    _camera.value = position;
+  }
+
+  void _onCameraIdle() {
+    _setCamera(_controller?.cameraPosition);
   }
 
   void _startLoadTimer() {
@@ -571,11 +593,11 @@ class _VectorRideMapState extends State<_VectorRideMap> {
 
   void _retry() {
     _loadTimer?.cancel();
+    _camera.value = _initialCamera(widget.map);
     setState(() {
       _controller = null;
       _styleReady = false;
       _loadError = false;
-      _positions = [];
       _mapKey++;
     });
     _startLoadTimer();
@@ -584,36 +606,34 @@ class _VectorRideMapState extends State<_VectorRideMap> {
   @override
   void dispose() {
     _loadTimer?.cancel();
+    _camera.dispose();
     super.dispose();
   }
 
   ml.LatLng _latLng(GeoPoint p) => ml.LatLng(p.lat, p.lng);
-  List<GeoPoint> get _points => [
-    ...widget.map.markers.map((m) => m.position),
-    if (widget.map.userPos != null) widget.map.userPos!,
-  ];
 
   @override
   void didUpdateWidget(covariant _VectorRideMap oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.map.darkTiles != widget.map.darkTiles) {
       _loadTimer?.cancel();
+      _camera.value = _initialCamera(widget.map);
       setState(() {
         _styleReady = false;
         _loadError = false;
-        _positions = [];
         _mapKey++;
       });
       _startLoadTimer();
     }
     final a = oldWidget.map, b = widget.map;
-    if (a.focus != b.focus || a.focusNonce != b.focusNonce ||
-        a.bounds != b.bounds || a.fitAll != b.fitAll ||
+    if (a.focus != b.focus ||
+        a.focusNonce != b.focusNonce ||
+        a.bounds != b.bounds ||
+        a.fitAll != b.fitAll ||
         (a.userPos == null && b.userPos != null)) {
       _applyCamera();
     }
     if (a.polylines != b.polylines) _drawLines();
-    _projectMarkers();
   }
 
   Future<void> _applyCamera() async {
@@ -623,19 +643,30 @@ class _VectorRideMapState extends State<_VectorRideMap> {
     try {
       if (map.fitAll && map.bounds != null) {
         final b = map.bounds!;
-        await c.moveCamera(ml.CameraUpdate.newLatLngBounds(
-          ml.LatLngBounds(southwest: ml.LatLng(b.minLat, b.minLng), northeast: ml.LatLng(b.maxLat, b.maxLng)),
-          left: map.fitPadding.left, right: map.fitPadding.right,
-          top: map.fitPadding.top, bottom: map.fitPadding.bottom,
-        ));
+        await c.moveCamera(
+          ml.CameraUpdate.newLatLngBounds(
+            ml.LatLngBounds(
+              southwest: ml.LatLng(b.minLat, b.minLng),
+              northeast: ml.LatLng(b.maxLat, b.maxLng),
+            ),
+            left: map.fitPadding.left,
+            right: map.fitPadding.right,
+            top: map.fitPadding.top,
+            bottom: map.fitPadding.bottom,
+          ),
+        );
       } else {
-        await c.moveCamera(ml.CameraUpdate.newLatLngZoom(
-          _latLng(map.focus ?? map.userPos ?? kCityCenter),
-          map.focusZoom.clamp(map.minZoom, map.maxZoom),
-        ));
+        await c.moveCamera(
+          ml.CameraUpdate.newLatLngZoom(
+            _latLng(map.focus ?? map.userPos ?? kCityCenter),
+            map.focusZoom.clamp(map.minZoom, map.maxZoom),
+          ),
+        );
       }
-      await _projectMarkers();
-    } catch (_) { /* Native map may still be initialising. */ }
+      _setCamera(c.cameraPosition);
+    } catch (_) {
+      /* Native map may still be initialising. */
+    }
   }
 
   Future<void> _drawLines() async {
@@ -645,31 +676,22 @@ class _VectorRideMapState extends State<_VectorRideMap> {
     try {
       await c.clearLines();
       if (revision != _lineRevision || !mounted) return;
-      final options = [for (final line in widget.map.polylines)
-        if (line.points.length >= 2) ml.LineOptions(
-          geometry: line.points.map(_latLng).toList(),
-          lineColor: '#${line.color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
-          lineOpacity: line.color.a,
-          lineWidth: line.width,
-          lineJoin: 'round',
-        )];
+      final options = [
+        for (final line in widget.map.polylines)
+          if (line.points.length >= 2)
+            ml.LineOptions(
+              geometry: line.points.map(_latLng).toList(),
+              lineColor:
+                  '#${line.color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}',
+              lineOpacity: line.color.a,
+              lineWidth: line.width,
+              lineJoin: 'round',
+            ),
+      ];
       if (options.isNotEmpty) await c.addLines(options);
-    } catch (_) { /* The style may be changing. */ }
-  }
-
-  Future<void> _projectMarkers() async {
-    final c = _controller;
-    if (c == null || !_styleReady) return;
-    if (_projecting) { _projectionPending = true; return; }
-    _projecting = true;
-    try {
-      do {
-        _projectionPending = false;
-        final positions = await c.toScreenLocationBatch(_points.map(_latLng));
-        if (mounted) setState(() => _positions = positions);
-      } while (_projectionPending && mounted);
-    } catch (_) { /* Projection is retried on camera idle. */ }
-    _projecting = false;
+    } catch (_) {
+      /* The style may be changing. */
+    }
   }
 
   @override
@@ -678,132 +700,239 @@ class _VectorRideMapState extends State<_VectorRideMap> {
     final focus = map.focus ?? map.userPos ?? kCityCenter;
     return ClipRRect(
       borderRadius: BorderRadius.circular(map.borderRadius),
-      child: Stack(children: [
-        const Positioned.fill(child: ColoredBox(color: AppColors.bg)),
-        Positioned.fill(child: ml.MapLibreMap(
-          key: ValueKey('${map.darkTiles}-$_mapKey'),
-          styleString: openFreeMapStyleUrl(dark: map.darkTiles),
-          initialCameraPosition: ml.CameraPosition(target: _latLng(focus), zoom: map.focusZoom),
-          minMaxZoomPreference: ml.MinMaxZoomPreference(map.minZoom, map.maxZoom),
-          scrollGesturesEnabled: map.interactive,
-          zoomGesturesEnabled: map.interactive,
-          rotateGesturesEnabled: false,
-          tiltGesturesEnabled: false,
-          compassEnabled: false,
-          attributionEnabled: false,
-          onMapCreated: (controller) {
-            _controller = controller;
-            _styleReady = false;
-          },
-          onStyleLoadedCallback: () {
-            _loadTimer?.cancel();
-            if (!mounted) return;
-            setState(() {
-              _styleReady = true;
-              _loadError = false;
-            });
-            _applyCamera();
-            _drawLines();
-            _projectMarkers();
-          },
-          onCameraMove: (_) => _projectMarkers(),
-          onCameraIdle: _projectMarkers,
-          onMapClick: (_, point) => map.onTapGeo?.call(GeoPoint(point.latitude, point.longitude)),
-        )),
-        for (var i = 0; i < map.markers.length && i < _positions.length; i++)
-          Positioned(
-            left: _positions[i].x.toDouble() - map.markers[i].width / 2,
-            top: _positions[i].y.toDouble() - map.markers[i].height / 2,
-            width: map.markers[i].width, height: map.markers[i].height,
-            child: GestureDetector(onTap: map.markers[i].onTap, child: Center(child: map.markers[i].child)),
-          ),
-        if (map.userPos != null && _positions.length > map.markers.length)
-          Positioned(
-            left: _positions[map.markers.length].x.toDouble() - 22,
-            top: _positions[map.markers.length].y.toDouble() - 22,
-            child: IgnorePointer(child: _UserDot(marker: map.userMarker)),
-          ),
-        if (map.showZoomControls && map.interactive)
-          Positioned(
-            right: 16,
-            top: 220,
-            child: MapZoomControls(
-              onZoomIn: () => _controller?.animateCamera(ml.CameraUpdate.zoomIn()),
-              onZoomOut: () => _controller?.animateCamera(ml.CameraUpdate.zoomOut()),
-            ),
-          ),
-        if (!_styleReady && !_loadError)
-          Positioned.fill(
-            child: ColoredBox(
-              color: AppColors.bg,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(
-                      width: 26,
-                      height: 26,
-                      child: CircularProgressIndicator(strokeWidth: 2.4),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      tr('Загружаем карту…'),
-                      style: AppText.body(13, color: AppColors.textDim),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        if (_loadError)
-          Positioned.fill(
-            child: ColoredBox(
-              color: AppColors.bg.withValues(alpha: 0.72),
-              child: Center(
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 28),
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: AppColors.card,
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: AppColors.stroke),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final viewport = constraints.biggest;
+          return Stack(
+            children: [
+              const Positioned.fill(child: ColoredBox(color: AppColors.bg)),
+              Positioned.fill(
+                child: ml.MapLibreMap(
+                  key: ValueKey('${map.darkTiles}-$_mapKey'),
+                  styleString: openFreeMapStyleUrl(dark: map.darkTiles),
+                  initialCameraPosition: ml.CameraPosition(
+                    target: _latLng(focus),
+                    zoom: map.focusZoom,
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.cloud_off_rounded,
-                        size: 30,
-                        color: AppColors.textDim,
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        tr('Карта не загрузилась. Проверьте интернет и повторите.'),
-                        textAlign: TextAlign.center,
-                        style: AppText.body(13.5, weight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: _retry,
-                        child: Text(tr('Повторить')),
-                      ),
-                    ],
+                  minMaxZoomPreference: ml.MinMaxZoomPreference(
+                    map.minZoom,
+                    map.maxZoom,
+                  ),
+                  scrollGesturesEnabled: map.interactive,
+                  zoomGesturesEnabled: map.interactive,
+                  rotateGesturesEnabled: false,
+                  tiltGesturesEnabled: false,
+                  compassEnabled: false,
+                  attributionEnabled: false,
+                  trackCameraPosition: true,
+                  onMapCreated: (controller) {
+                    _controller = controller;
+                    _styleReady = false;
+                  },
+                  onStyleLoadedCallback: () {
+                    _loadTimer?.cancel();
+                    if (!mounted) return;
+                    _setCamera(_controller?.cameraPosition);
+                    setState(() {
+                      _styleReady = true;
+                      _loadError = false;
+                    });
+                    _applyCamera();
+                    _drawLines();
+                  },
+                  onCameraMove: _setCamera,
+                  onCameraIdle: _onCameraIdle,
+                  onMapClick: (_, point) => map.onTapGeo?.call(
+                    GeoPoint(point.latitude, point.longitude),
                   ),
                 ),
               ),
-            ),
-          ),
-        Positioned(right: map.attributionInsets.right, bottom: map.attributionInsets.bottom,
-          child: const DecoratedBox(decoration: BoxDecoration(color: AppColors.card),
-            child: Padding(padding: EdgeInsets.all(4), child: Text('© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles', style: TextStyle(fontSize: 9, color: AppColors.textDim))),
-          )),
-      ]),
+              Positioned.fill(
+                child: ValueListenableBuilder<ml.CameraPosition?>(
+                  valueListenable: _camera,
+                  builder: (context, camera, _) => _VectorMarkerOverlay(
+                    map: map,
+                    camera: camera,
+                    viewport: viewport,
+                  ),
+                ),
+              ),
+              if (map.showZoomControls && map.interactive)
+                Positioned(
+                  right: 16,
+                  top: 220,
+                  child: MapZoomControls(
+                    onZoomIn: () =>
+                        _controller?.animateCamera(ml.CameraUpdate.zoomIn()),
+                    onZoomOut: () =>
+                        _controller?.animateCamera(ml.CameraUpdate.zoomOut()),
+                  ),
+                ),
+              if (!_styleReady && !_loadError)
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: AppColors.bg,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(
+                            width: 26,
+                            height: 26,
+                            child: CircularProgressIndicator(strokeWidth: 2.4),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            tr('Загружаем карту…'),
+                            style: AppText.body(13, color: AppColors.textDim),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              if (_loadError)
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: AppColors.bg.withValues(alpha: 0.72),
+                    child: Center(
+                      child: Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 28),
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: AppColors.card,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: AppColors.stroke),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.cloud_off_rounded,
+                              size: 30,
+                              color: AppColors.textDim,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              tr(
+                                'Карта не загрузилась. Проверьте интернет и повторите.',
+                              ),
+                              textAlign: TextAlign.center,
+                              style: AppText.body(
+                                13.5,
+                                weight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              onPressed: _retry,
+                              child: Text(tr('Повторить')),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Positioned(
+                right: map.attributionInsets.right,
+                bottom: map.attributionInsets.bottom,
+                child: const DecoratedBox(
+                  decoration: BoxDecoration(color: AppColors.card),
+                  child: Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Text(
+                      '© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles',
+                      style: TextStyle(fontSize: 9, color: AppColors.textDim),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
 
+/// Draws the Flutter markers on top of the native MapLibre view.
+///
+/// Positions are derived synchronously from the latest camera reported by
+/// [MapLibreMap.onCameraMove] instead of calling `toScreenLocationBatch`,
+/// which crosses the platform channel asynchronously and therefore lags
+/// behind the native map while the user pans or zooms.
+class _VectorMarkerOverlay extends StatelessWidget {
+  const _VectorMarkerOverlay({
+    required this.map,
+    required this.camera,
+    required this.viewport,
+  });
+
+  final RideMap map;
+  final ml.CameraPosition? camera;
+  final Size viewport;
+
+  @override
+  Widget build(BuildContext context) {
+    final cam = camera;
+    if (cam == null || viewport.isEmpty) return const SizedBox.shrink();
+    final target = cam.target;
+    Offset project(GeoPoint point) {
+      final projected = projectGeoPointToScreen(
+        point: point,
+        centerLat: target.latitude,
+        centerLng: target.longitude,
+        zoom: cam.zoom,
+        width: viewport.width,
+        height: viewport.height,
+        bearing: cam.bearing,
+      );
+      return Offset(projected.x, projected.y);
+    }
+
+    final children = <Widget>[];
+    for (var i = 0; i < map.markers.length; i++) {
+      final marker = map.markers[i];
+      final pos = project(marker.position);
+      children.add(
+        Positioned(
+          key: ValueKey('vector_marker_${marker.id}'),
+          left: pos.dx - marker.width / 2,
+          top: pos.dy - marker.height / 2,
+          width: marker.width,
+          height: marker.height,
+          child: GestureDetector(
+            onTap: marker.onTap,
+            child: Center(child: marker.child),
+          ),
+        ),
+      );
+    }
+    final userPos = map.userPos;
+    if (userPos != null) {
+      final pos = project(userPos);
+      children.add(
+        Positioned(
+          key: const ValueKey('vector_user_dot'),
+          left: pos.dx - 22,
+          top: pos.dy - 22,
+          width: 44,
+          height: 44,
+          child: IgnorePointer(child: _UserDot(marker: map.userMarker)),
+        ),
+      );
+    }
+    return Stack(clipBehavior: Clip.none, children: children);
+  }
+}
+
 class MapZoomControls extends StatelessWidget {
-  const MapZoomControls({super.key, required this.onZoomIn, required this.onZoomOut});
+  const MapZoomControls({
+    super.key,
+    required this.onZoomIn,
+    required this.onZoomOut,
+  });
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
 
@@ -811,10 +940,21 @@ class MapZoomControls extends StatelessWidget {
   Widget build(BuildContext context) => Material(
     color: AppColors.card,
     borderRadius: BorderRadius.circular(18),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      IconButton(tooltip: tr('Приблизить карту'), onPressed: onZoomIn, icon: const Icon(Icons.add_rounded)),
-      IconButton(tooltip: tr('Отдалить карту'), onPressed: onZoomOut, icon: const Icon(Icons.remove_rounded)),
-    ]),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: tr('Приблизить карту'),
+          onPressed: onZoomIn,
+          icon: const Icon(Icons.add_rounded),
+        ),
+        IconButton(
+          tooltip: tr('Отдалить карту'),
+          onPressed: onZoomOut,
+          icon: const Icon(Icons.remove_rounded),
+        ),
+      ],
+    ),
   );
 }
 

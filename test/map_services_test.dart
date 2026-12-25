@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rideon/core/services/location_service.dart';
 import 'package:rideon/core/services/routing_service.dart';
+import 'package:rideon/core/utils/geo.dart';
 import 'package:rideon/data/models.dart';
 import 'package:rideon/widgets/ride_map.dart';
 
@@ -145,6 +147,107 @@ void main() {
         openFreeMapStyleUrl(dark: false),
         'https://tiles.openfreemap.org/styles/positron',
       );
+    });
+  });
+
+  group('Vector marker projection', () {
+    const defaultLat = 55.751244;
+    const defaultLng = 37.618423;
+    const center = GeoPoint(defaultLat, defaultLng);
+    const width = 390.0;
+    const height = 844.0;
+
+    math.Point<double> project(
+      GeoPoint point, {
+      double zoom = 15,
+      double centerLat = defaultLat,
+      double centerLng = defaultLng,
+      double bearing = 0,
+    }) => projectGeoPointToScreen(
+      point: point,
+      centerLat: centerLat,
+      centerLng: centerLng,
+      zoom: zoom,
+      width: width,
+      height: height,
+      bearing: bearing,
+    );
+
+    test('puts the camera target at the viewport centre', () {
+      final p = project(center);
+      expect(p.x, closeTo(width / 2, 1e-9));
+      expect(p.y, closeTo(height / 2, 1e-9));
+    });
+
+    test('matches MapLibre Web Mercator scale for nearby points', () {
+      // Mirror MapLibre Native's project() formula independently.
+      const tileWorld = 512.0;
+      final worldSize = tileWorld * math.pow(2.0, 15);
+      final east = project(const GeoPoint(55.751244, 37.628423));
+      expect(
+        east.x - width / 2,
+        closeTo((0.01 / 360.0) * worldSize, 1e-6),
+      );
+      expect(east.y, closeTo(height / 2, 1e-6));
+
+      double nativeY(double lat) =>
+          (180.0 -
+              (math.log(math.tan(math.pi / 4 + lat * math.pi / 360.0)) *
+                      180.0 /
+                      math.pi)) /
+          360.0;
+      final north = project(const GeoPoint(55.761244, 37.618423));
+      expect(north.x, closeTo(width / 2, 1e-6));
+      expect(
+        north.y - height / 2,
+        closeTo(
+          (nativeY(55.761244) - nativeY(55.751244)) * worldSize,
+          1e-6,
+        ),
+      );
+      expect(north.y, lessThan(height / 2));
+    });
+
+    test('zooming scales offsets and panning shifts them by the map delta', () {
+      const point = GeoPoint(55.751244, 37.638423);
+      final at15 = project(point, zoom: 15);
+      final at16 = project(point, zoom: 16);
+      expect(
+        at16.x - width / 2,
+        closeTo((at15.x - width / 2) * 2, 1e-6),
+      );
+      expect(
+        at16.y - height / 2,
+        closeTo((at15.y - height / 2) * 2, 1e-6),
+      );
+
+      final panned = project(point, centerLng: defaultLng + 0.01);
+      expect(
+        panned.x,
+        closeTo(at15.x - (0.01 / 360.0) * 512.0 * math.pow(2.0, 15), 1e-6),
+      );
+    });
+
+    test('rotates screen offsets with bearing and wraps longitudes', () {
+      final east = project(const GeoPoint(55.751244, 37.628423));
+      final dx = east.x - width / 2;
+      final bearing90 = project(
+        const GeoPoint(55.751244, 37.628423),
+        bearing: 90,
+      );
+      expect(bearing90.x, closeTo(width / 2, 1e-6));
+      expect(bearing90.y, closeTo(height / 2 - dx, 1e-6));
+
+      final acrossDateLine = projectGeoPointToScreen(
+        point: const GeoPoint(0, -179.9),
+        centerLat: 0,
+        centerLng: 179.9,
+        zoom: 10,
+        width: 300,
+        height: 300,
+      );
+      expect(acrossDateLine.x - 150, closeTo((0.2 / 360.0) * 512 * 1024, 1e-6));
+      expect(acrossDateLine.y, closeTo(150, 1e-6));
     });
   });
 }

@@ -120,6 +120,56 @@ List<GeoPoint> buildLoop(
   return best;
 }
 
+/// Web Mercator world width at zoom 0 in logical pixels. MapLibre Native uses
+/// 512-pixel tiles, so every zoom step doubles this width.
+const double kMapWorldSizeAtZoom0 = 512.0;
+
+/// Latitude limit of the Web Mercator projection.
+const double kWebMercatorMaxLatitude = 85.051128779806604;
+
+double _mercatorX(double lng) => (lng + 180.0) / 360.0;
+
+double _mercatorY(double lat) {
+  final clamped = lat
+      .clamp(-kWebMercatorMaxLatitude, kWebMercatorMaxLatitude)
+      .toDouble();
+  final sinLat = math.sin(clamped * math.pi / 180.0);
+  return 0.5 - math.log((1 + sinLat) / (1 - sinLat)) / (4 * math.pi);
+}
+
+/// Projects [point] into logical screen pixels for a MapLibre camera looking
+/// at ([centerLat], [centerLng]) at [zoom].
+///
+/// This mirrors MapLibre Native's Web Mercator projection, so Flutter overlays
+/// can follow camera move events synchronously without a platform-channel
+/// projection roundtrip (which lags behind the native map). [bearing] is in
+/// degrees clockwise from north; the map view is assumed untilted.
+math.Point<double> projectGeoPointToScreen({
+  required GeoPoint point,
+  required double centerLat,
+  required double centerLng,
+  required double zoom,
+  required double width,
+  required double height,
+  double bearing = 0,
+}) {
+  final worldSize = kMapWorldSizeAtZoom0 * math.pow(2.0, zoom).toDouble();
+  var dx = (_mercatorX(point.lng) - _mercatorX(centerLng)) * worldSize;
+  // Keep markers on the closest wrapped copy of the world.
+  dx -= (dx / worldSize).roundToDouble() * worldSize;
+  final dy = (_mercatorY(point.lat) - _mercatorY(centerLat)) * worldSize;
+  var screenDx = dx;
+  var screenDy = dy;
+  if (bearing != 0) {
+    final rad = bearing * math.pi / 180.0;
+    final cosB = math.cos(rad);
+    final sinB = math.sin(rad);
+    screenDx = dx * cosB + dy * sinB;
+    screenDy = -dx * sinB + dy * cosB;
+  }
+  return math.Point<double>(width / 2 + screenDx, height / 2 + screenDy);
+}
+
 /// Offsets a base point by a small vector; handy for placing nearby markers.
 GeoPoint offsetPoint(GeoPoint p, double northKm, double eastKm) => GeoPoint(
   p.lat + northKm / 111.0,
