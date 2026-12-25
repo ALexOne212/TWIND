@@ -7,7 +7,7 @@ import '../l10n/l10n.dart';
 class AppConfig {
   const AppConfig._();
 
-  static const String appVersion = '0.1.0+14';
+  static const String appVersion = '0.1.0+15';
   static const String appId = 'app.rideon.mobile';
 
   /// Supabase project (Auth / Postgres / Storage / Realtime).

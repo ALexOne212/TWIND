@@ -142,11 +142,9 @@ class _ChatTile extends ConsumerWidget {
         child: GlassPanel(
           padding: const EdgeInsets.all(12),
           radius: 22,
-          border: Border.all(
-            color: chat.unread > 0
-                ? AppColors.orange.withValues(alpha: 0.35)
-                : AppColors.stroke,
-          ),
+          border: chat.unread > 0
+              ? Border.all(color: AppColors.orange.withValues(alpha: 0.35))
+              : null,
           child: Row(
             children: [
               if (chat.isGroup)

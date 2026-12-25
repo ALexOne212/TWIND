@@ -25,17 +25,14 @@ class PostCard extends ConsumerWidget {
     final comments = state.commentsFor(post.id);
     final authorName = author?.name ?? tr('Райдер');
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: AppColors.stroke),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: GlassPanel(
+        padding: EdgeInsets.zero,
+        radius: 28,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           // ---------------------------------------------------------- header
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 14, 6, 12),
@@ -304,6 +301,7 @@ class PostCard extends ConsumerWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }

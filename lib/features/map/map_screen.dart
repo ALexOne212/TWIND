@@ -944,13 +944,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 if (_searchPin != null && !_routeActive)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Container(
+                    child: GlassPanel(
                       padding: const EdgeInsets.fromLTRB(12, 5, 4, 5),
-                      decoration: BoxDecoration(
-                        color: AppColors.card.withValues(alpha: 0.96),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: AppColors.stroke),
-                      ),
+                      radius: 16,
                       child: Row(
                         children: [
                           const Icon(
@@ -998,14 +994,11 @@ class _MapScreenState extends ConsumerState<MapScreen>
                 if (showLocationNotice)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                    child: Container(
+                    child: GlassPanel(
                       padding: const EdgeInsets.fromLTRB(12, 10, 8, 4),
-                      decoration: BoxDecoration(
-                        color: AppColors.card.withValues(alpha: 0.96),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: AppColors.orange.withValues(alpha: 0.45),
-                        ),
+                      radius: 16,
+                      border: Border.all(
+                        color: AppColors.orange.withValues(alpha: 0.45),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1075,23 +1068,17 @@ class _MapScreenState extends ConsumerState<MapScreen>
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: Align(
                     alignment: Alignment.centerRight,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: AppColors.card.withValues(alpha: 0.96),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.stroke),
+                    child: GlassPanel(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        child: Text(
-                          _speedKmh == null
-                              ? tr('Скорость: нет данных GPS')
-                              : tr('Скорость: {0} км/ч', [_speedKmh!.round()]),
-                          style: AppText.body(12, weight: FontWeight.w800),
-                        ),
+                      radius: 14,
+                      child: Text(
+                        _speedKmh == null
+                            ? tr('Скорость: нет данных GPS')
+                            : tr('Скорость: {0} км/ч', [_speedKmh!.round()]),
+                        style: AppText.body(12, weight: FontWeight.w800),
                       ),
                     ),
                   ),
@@ -1109,16 +1096,12 @@ class _MapScreenState extends ConsumerState<MapScreen>
                           child: GestureDetector(
                             onTap: () => context.go('/who-rides'),
                             behavior: HitTestBehavior.opaque,
-                            child: Container(
+                            child: GlassPanel(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 11,
                               ),
-                              decoration: BoxDecoration(
-                                color: AppColors.card.withValues(alpha: 0.92),
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: AppColors.stroke),
-                              ),
+                              radius: 18,
                               child: Row(
                                 children: [
                                   const Icon(
@@ -1152,18 +1135,12 @@ class _MapScreenState extends ConsumerState<MapScreen>
                         GestureDetector(
                           onTap: _openPrivacySheet,
                           behavior: HitTestBehavior.opaque,
-                          child: Container(
+                          child: GlassPanel(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 14,
                               vertical: 11,
                             ),
-                            decoration: BoxDecoration(
-                              color: AppColors.card.withValues(alpha: 0.92),
-                              borderRadius: BorderRadius.circular(18),
-                              border: Border.all(
-                                color: AppColors.stroke,
-                              ),
-                            ),
+                            radius: 18,
                             child: Row(
                               children: [
                                 Icon(
@@ -1219,20 +1196,9 @@ class _MapScreenState extends ConsumerState<MapScreen>
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
-      child: Container(
+      child: GlassPanel(
         padding: const EdgeInsets.fromLTRB(14, 10, 10, 12),
-        decoration: BoxDecoration(
-          color: AppColors.card.withValues(alpha: 0.97),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AppColors.stroke),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
+        radius: 22,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1639,13 +1605,9 @@ class _NearbyStrip extends ConsumerWidget {
     if (!settings.nearbyEnabled) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
+        child: GlassPanel(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.card.withValues(alpha: 0.94),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: AppColors.stroke),
-          ),
+          radius: 22,
           child: Row(
             children: [
               const IconOrb(
@@ -1690,14 +1652,9 @@ class _NearbyStrip extends ConsumerWidget {
     if (riders.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
+        child: GlassPanel(
           padding: const EdgeInsets.all(14),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: AppColors.card.withValues(alpha: 0.94),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: AppColors.stroke),
-          ),
+          radius: 22,
           child: Text(
             hiddenByHome > 0
                 ? tr(
@@ -1727,24 +1684,20 @@ class _NearbyStrip extends ConsumerWidget {
         final km = haversineKm(me.pos, r.pos);
         return GestureDetector(
           onTap: () => context.push('/user/${r.id}'),
-          child: Container(
+          child: SizedBox(
             width: 236,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.card.withValues(alpha: 0.95),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: r.isFollowing
-                    ? AppColors.green.withValues(alpha: 0.45)
-                    : AppColors.stroke,
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    RiderAvatar(rider: r, size: 38, showOnline: true),
+            child: GlassPanel(
+              padding: const EdgeInsets.all(12),
+              radius: 22,
+              border: r.isFollowing
+                  ? Border.all(color: AppColors.green.withValues(alpha: 0.45))
+                  : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      RiderAvatar(rider: r, size: 38, showOnline: true),
                     const SizedBox(width: 9),
                     Expanded(
                       child: Column(
@@ -1841,7 +1794,8 @@ class _NearbyStrip extends ConsumerWidget {
                     ),
                   ],
                 ),
-              ],
+                ],
+              ),
             ),
           ),
         );

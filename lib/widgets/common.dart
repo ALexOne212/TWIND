@@ -461,6 +461,10 @@ class RoundIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final appearance = TwindAppearance.maybeOf(context);
+    final accent = appearanceAccent(appearance?.glowColor ?? 'orange');
+    final glow = appearance?.glowStrength ?? 0.5;
+    final reduce = appearance?.reduceEffects ?? false;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -471,9 +475,28 @@ class RoundIconButton extends StatelessWidget {
             width: size,
             height: size,
             decoration: BoxDecoration(
-              color: background,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.lerp(background, accent, 0.16 * glow)!
+                      .withValues(alpha: appearance?.glassOpacity ?? 0.9),
+                  background.withValues(alpha: appearance?.glassOpacity ?? 0.9),
+                ],
+              ),
               shape: BoxShape.circle,
-              border: Border.all(color: AppColors.stroke),
+              border: Border.all(
+                color: accent.withValues(alpha: 0.2 + glow * 0.35),
+              ),
+              boxShadow: glow > 0 && !reduce
+                  ? [
+                      BoxShadow(
+                        color: accent.withValues(alpha: glow * 0.18),
+                        blurRadius: 12,
+                        spreadRadius: -2,
+                      ),
+                    ]
+                  : null,
             ),
             child: Icon(icon, size: size * 0.5, color: color ?? AppColors.text),
           ),
